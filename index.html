@@ -1,0 +1,3100 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaMK — Водна Мониторинг Платформа</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#080e18;--bg-card:#0d1623;--bg-card2:#111d2e;--border:rgba(255,255,255,0.07);--ba:rgba(0,180,255,0.25);--text:#e8f4ff;--muted:#6b8aad;--dim:#3d5a7a;--blue:#00b4ff;--teal:#00e5c3;--amber:#f0a500;--red:#ff4d6a;--green:#00d68f;--font:'Outfit',sans-serif;--mono:'JetBrains Mono',monospace;--r:12px;--rs:8px}
+*{box-sizing:border-box;margin:0;padding:0}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--ba);border-radius:2px}
+body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;border-bottom:1px solid var(--border);background:rgba(8,14,24,.96);backdrop-filter:blur(10px);z-index:1000;flex-shrink:0}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#00b4ff22,#00e5c322);border:1px solid var(--ba);display:flex;align-items:center;justify-content:center;font-size:16px}
+.logo h1{font-size:18px;font-weight:700;letter-spacing:-.5px}
+.logo span{font-size:10px;color:var(--muted);display:block;font-family:var(--mono)}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.src-badge{font-family:var(--mono);font-size:10px;padding:3px 9px;border-radius:20px;border:1px solid;display:flex;align-items:center;gap:4px}
+.src-badge .dot{width:5px;height:5px;border-radius:50%;animation:pdot 2s infinite}
+.src-badge.cop{color:#60b4ff;border-color:#60b4ff33;background:#60b4ff0d}.src-badge.cop .dot{background:#60b4ff}
+.src-badge.gal{color:#00e5c3;border-color:#00e5c333;background:#00e5c30d}.src-badge.gal .dot{background:#00e5c3}
+.src-badge.egn{color:#f0a500;border-color:#f0a50033;background:#f0a5000d}.src-badge.egn .dot{background:#f0a500}
+@keyframes pdot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
+.update-pill{font-family:var(--mono);font-size:10px;color:var(--dim);padding:3px 9px;border:1px solid var(--border);border-radius:20px}
+.report-btn{background:rgba(255,77,106,.12);border:1px solid rgba(255,77,106,.35);color:#ff4d6a;font-family:var(--font);font-size:12px;font-weight:600;padding:7px 14px;border-radius:var(--rs);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
+.report-btn:hover{background:rgba(255,77,106,.2)}
+
+/* MAIN */
+.main{display:grid;grid-template-columns:360px 1fr;grid-template-rows:1fr 210px;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{grid-row:1/3;background:var(--bg-card);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sb-head{padding:16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sb-head h2{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.mode-btn{padding:9px 12px;border-radius:var(--rs);border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
+.mode-btn:hover{border-color:var(--ba);color:var(--text)}
+.mode-btn.active{background:rgba(0,180,255,.1);border-color:rgba(0,180,255,.4);color:var(--blue)}
+.gnss-strip{display:flex;align-items:center;gap:5px;padding:8px 16px;border-bottom:1px solid var(--border);background:rgba(0,229,195,.04);font-size:10px;color:var(--muted);font-family:var(--mono);flex-shrink:0;flex-wrap:wrap}
+.gnss-strip .gl{color:var(--teal);font-weight:500}.gnss-strip .gv{color:var(--text)}.gnss-strip .gs{color:var(--dim);margin:0 3px}
+.metrics-scroll{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mc{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.mc::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--accent,var(--blue));border-radius:3px 0 0 3px}
+.mc:hover{border-color:var(--ba);transform:translateX(2px)}
+.mc.sel{border-color:rgba(0,180,255,.4);background:rgba(0,180,255,.05)}
+.mc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.mc-name{font-size:12px;font-weight:600;color:var(--text)}
+.mc-loc{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+.mbadge{font-size:9px;font-weight:600;padding:2px 7px;border-radius:20px;font-family:var(--mono);white-space:nowrap}
+.bg{background:rgba(0,214,143,.12);color:var(--green)}
+.bm{background:rgba(240,165,0,.12);color:var(--amber)}
+.bb{background:rgba(255,77,106,.12);color:var(--red)}
+.mc-vals{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}
+.mv .v{font-size:13px;font-weight:600;font-family:var(--mono);color:var(--text);display:block}
+.mv .u{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-top:1px}
+.dst-tags{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.dst{font-family:var(--mono);font-size:9px;padding:2px 5px;border-radius:3px;border:1px solid}
+.dst.cop{color:#60b4ff;border-color:#60b4ff22}.dst.gal{color:#00e5c3;border-color:#00e5c322}.dst.egn{color:#f0a500;border-color:#f0a50022}
+
+/* live pulse on updated cards */
+@keyframes live-flash{0%{opacity:1}50%{opacity:.5}100%{opacity:1}}
+.mc.live-update{animation:live-flash .6s ease}
+
+/* MAP AREA */
+.map-area{position:relative;background:#06101a;overflow:hidden}
+#map{width:100%;height:100%}
+.leaflet-container{background:#06101a!important;font-family:var(--font)!important}
+.leaflet-tile-pane{filter:brightness(.75) saturate(.7)}
+.leaflet-popup-content-wrapper{background:var(--bg-card)!important;border:1px solid var(--ba)!important;border-radius:var(--r)!important;box-shadow:0 20px 60px rgba(0,0,0,.5)!important;color:var(--text)!important;font-family:var(--font)!important;padding:0!important}
+.leaflet-popup-tip{background:var(--bg-card)!important}
+.leaflet-popup-content{margin:0!important}
+.pu{padding:14px 16px;min-width:200px}
+.pu-title{font-size:13px;font-weight:600;margin-bottom:2px}
+.pu-sub{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:10px}
+.pu-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.pu-m{background:rgba(255,255,255,.04);border-radius:6px;padding:6px 8px}
+.pu-m .pv{font-size:16px;font-weight:600;font-family:var(--mono);display:block}
+.pu-m .pl{font-size:9px;color:var(--muted);display:block;margin-top:1px}
+
+/* LOCATION PICKER */
+.loc-picker{position:absolute;top:14px;left:14px;z-index:500;display:flex;gap:5px;background:rgba(8,14,24,.9);border:1px solid var(--border);border-radius:30px;padding:4px;backdrop-filter:blur(12px);max-width:calc(100% - 170px);overflow-x:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.15) transparent}
+.loc-picker::-webkit-scrollbar{height:4px}
+.loc-picker::-webkit-scrollbar-track{background:transparent}
+.loc-picker::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:2px}
+.loc-btn{padding:6px 14px;border-radius:25px;border:none;background:transparent;color:var(--muted);font-family:var(--font);font-size:11px;font-weight:500;cursor:pointer;transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.loc-btn:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.loc-btn.active{color:#fff;background:var(--lc,var(--blue));box-shadow:0 2px 10px var(--lc,var(--blue))}
+.loc-btn .lbd{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+.loc-sep{width:1px;background:rgba(255,255,255,.08);margin:4px 4px;flex-shrink:0;align-self:stretch}
+
+/* MAP CONTROLS */
+.map-ctrl{position:absolute;top:14px;right:14px;z-index:500;display:flex;flex-direction:column;gap:6px}
+.mctrl-btn{background:rgba(13,22,35,.9);border:1px solid var(--border);border-radius:var(--rs);padding:7px 12px;font-family:var(--font);font-size:11px;color:var(--muted);cursor:pointer;transition:all .2s;backdrop-filter:blur(8px)}
+.mctrl-btn:hover{border-color:var(--ba);color:var(--blue)}
+.mctrl-btn.active{background:rgba(0,180,255,.1);border-color:rgba(0,180,255,.4);color:var(--blue)}
+
+/* MAP LEGEND */
+.map-legend{position:absolute;bottom:14px;left:14px;z-index:500;background:rgba(13,22,35,.92);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;backdrop-filter:blur(10px)}
+.leg-title{font-size:9px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:7px}
+.leg-row{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);margin-bottom:3px}
+.leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.leg-tri{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid currentColor;flex-shrink:0}
+
+/* STATUS BAR */
+.status-bar{position:absolute;bottom:14px;right:14px;z-index:500;display:flex;gap:6px}
+.spill{background:rgba(13,22,35,.92);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-family:var(--mono);font-size:10px;color:var(--muted);display:flex;align-items:center;gap:5px;backdrop-filter:blur(8px)}
+.spill.live{border-color:rgba(0,214,143,.3)}.sdot{width:5px;height:5px;border-radius:50%;background:var(--dim)}
+.spill.live .sdot{background:var(--green);animation:pdot 1.5s infinite}
+
+/* DETAIL PANEL */
+.detail-panel{grid-column:2;background:var(--bg-card);border-top:1px solid var(--border);display:grid;grid-template-columns:260px 1fr 1fr 1fr;overflow:hidden}
+.dp-info{border-right:1px solid var(--border);padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between}
+.dp-name{font-size:15px;font-weight:700;letter-spacing:-.3px}
+.dp-type{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:10px}
+.dp-big{display:flex;align-items:baseline;gap:5px;margin-bottom:2px}
+.dp-big-val{font-size:34px;font-weight:700;font-family:var(--mono);line-height:1}
+.dp-big-unit{font-size:12px;color:var(--muted)}
+.dp-big-lbl{font-size:9px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.7px;margin-bottom:8px}
+.dp-pills{display:flex;flex-wrap:wrap;gap:4px}
+.dp-pill{font-size:9px;font-family:var(--mono);padding:2px 8px;border-radius:20px;border:1px solid}
+.dp-chart-col{border-right:1px solid var(--border);padding:10px 14px;display:flex;flex-direction:column}
+.dp-chart-col:last-child{border-right:none}
+.dp-chart-lbl{font-size:9px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:2px;display:flex;justify-content:space-between;align-items:center}
+.dp-chart-val{font-size:14px;font-weight:600;font-family:var(--mono);margin-bottom:5px}
+.dp-canvas-wrap{flex:1;position:relative;min-height:0}
+.dp-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;flex:1}
+.dp-stat{background:rgba(255,255,255,.03);border-radius:5px;padding:6px 8px}
+.dp-stat .sv{font-size:13px;font-weight:600;font-family:var(--mono);display:block}
+.dp-stat .sl{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-top:1px}
+
+/* REPORT PANEL */
+.report-overlay{position:fixed;inset:0;background:rgba(4,8,16,.8);z-index:2000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.report-overlay.open{display:flex}
+.report-modal{background:var(--bg-card);border:1px solid var(--ba);border-radius:16px;padding:24px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;position:relative}
+.rm-close{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:16px;transition:all .2s}
+.rm-close:hover{color:var(--text);background:rgba(255,255,255,.1)}
+.rm-title{font-size:16px;font-weight:700;margin-bottom:4px}
+.rm-sub{font-size:12px;color:var(--muted);margin-bottom:20px}
+.rm-field{margin-bottom:14px}
+.rm-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px;display:block;font-family:var(--mono)}
+.rm-input,.rm-select,.rm-textarea{width:100%;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--rs);padding:10px 12px;font-family:var(--font);font-size:13px;color:var(--text);transition:border-color .2s;outline:none}
+.rm-input:focus,.rm-select:focus,.rm-textarea:focus{border-color:var(--ba)}
+.rm-select option{background:var(--bg-card2)}
+.rm-textarea{resize:vertical;min-height:80px;line-height:1.5}
+.rm-sev-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sev-btn{padding:8px;border-radius:var(--rs);border:1px solid var(--border);background:transparent;font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;color:var(--muted);text-align:center}
+.sev-btn:hover{border-color:var(--ba)}
+.sev-btn.active.low{background:rgba(0,214,143,.12);border-color:rgba(0,214,143,.4);color:var(--green)}
+.sev-btn.active.med{background:rgba(240,165,0,.12);border-color:rgba(240,165,0,.4);color:var(--amber)}
+.sev-btn.active.high{background:rgba(255,77,106,.12);border-color:rgba(255,77,106,.4);color:var(--red)}
+/* Type selector — pollution vs accident */
+.rm-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.type-btn{padding:11px 10px;border-radius:var(--rs);border:1px solid var(--border);background:transparent;font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;color:var(--muted);text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.2}
+.type-btn .ti{font-size:18px;line-height:1}
+.type-btn .tt{font-size:11px;font-weight:600}
+.type-btn .ts{font-size:9px;color:var(--dim);font-family:var(--mono)}
+.type-btn:hover{border-color:var(--ba)}
+.type-btn.active.poll{background:rgba(0,180,255,.10);border-color:rgba(0,180,255,.45);color:var(--blue)}
+.type-btn.active.poll .ts{color:var(--blue);opacity:.7}
+.type-btn.active.acc{background:rgba(255,77,106,.10);border-color:rgba(255,77,106,.45);color:var(--red)}
+.type-btn.active.acc .ts{color:var(--red);opacity:.7}
+.img-drop{border:2px dashed var(--border);border-radius:var(--rs);padding:20px;text-align:center;cursor:pointer;transition:all .2s;font-size:12px;color:var(--muted)}
+.img-drop:hover,.img-drop.drag{border-color:var(--ba);color:var(--blue)}
+.img-preview{display:none;margin-top:10px;border-radius:var(--rs);overflow:hidden;max-height:150px}
+.img-preview img{width:100%;object-fit:cover;max-height:150px;display:block}
+.rm-submit{width:100%;padding:12px;background:rgba(0,180,255,.15);border:1px solid rgba(0,180,255,.4);border-radius:var(--rs);color:var(--blue);font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;margin-top:4px}
+.rm-submit:hover{background:rgba(0,180,255,.25)}
+.rm-submit:disabled{opacity:.4;cursor:not-allowed}
+.rm-geo{display:flex;align-items:center;gap:8px}
+.rm-geo .rm-input{flex:1}
+.geo-btn{background:rgba(0,229,195,.08);border:1px solid rgba(0,229,195,.3);color:var(--teal);border-radius:var(--rs);padding:9px 12px;cursor:pointer;font-family:var(--mono);font-size:11px;white-space:nowrap;transition:all .2s}
+.geo-btn:hover{background:rgba(0,229,195,.15)}
+
+/* REPORTS FEED */
+.reports-feed{padding:12px;display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1}
+.rep-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--rs);padding:10px 12px;position:relative;overflow:hidden;animation:slide-in .3s ease}
+@keyframes slide-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.rep-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--sev-color,var(--amber))}
+.rep-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px}
+.rep-loc{font-size:11px;font-weight:600;color:var(--text)}
+.rep-time{font-size:9px;color:var(--dim);font-family:var(--mono)}
+.rep-desc{font-size:11px;color:var(--muted);line-height:1.4;margin-bottom:5px}
+.rep-img{width:100%;border-radius:5px;max-height:80px;object-fit:cover;margin-top:5px;cursor:pointer;transition:transform .2s}
+.rep-img:hover{transform:scale(1.01)}
+.rep-sev{font-size:9px;font-family:var(--mono);font-weight:600;padding:2px 6px;border-radius:10px}
+.sev-low{background:rgba(0,214,143,.12);color:var(--green)}
+.sev-med{background:rgba(240,165,0,.12);color:var(--amber)}
+.sev-high{background:rgba(255,77,106,.12);color:var(--red)}
+.rep-type{font-size:9px;font-family:var(--mono);font-weight:600;padding:2px 6px;border-radius:10px;margin-right:4px;display:inline-flex;align-items:center;gap:3px}
+.rep-type.poll{background:rgba(0,180,255,.12);color:var(--blue)}
+.rep-type.acc{background:rgba(255,77,106,.12);color:var(--red)}
+.rep-src{font-size:9px;font-family:var(--mono);color:var(--dim);margin-top:3px}
+
+/* ─── ACCESSIBILITY MODE ─── */
+.access-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;margin-bottom:8px}
+.access-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--acc-color,var(--blue));border-radius:3px 0 0 3px}
+.access-card:hover{border-color:var(--ba);transform:translateX(2px)}
+.access-card.sel{border-color:rgba(0,180,255,.4);background:rgba(0,180,255,.05)}
+.acc-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.acc-name{font-size:12px;font-weight:600;color:var(--text)}
+.acc-region{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+.acc-score-bar{height:4px;border-radius:2px;background:var(--border);margin:8px 0;overflow:hidden}
+.acc-score-fill{height:100%;border-radius:2px;background:var(--acc-color,var(--blue));transition:width .5s ease}
+.acc-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:6px}
+.acc-m .v{font-size:12px;font-weight:600;font-family:var(--mono);color:var(--text);display:block}
+.acc-m .u{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-top:1px}
+
+/* Solutions panel */
+.solutions-overlay{position:fixed;inset:0;background:rgba(4,8,16,.85);z-index:2000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+.solutions-overlay.open{display:flex}
+.solutions-modal{background:var(--bg-card);border:1px solid var(--ba);border-radius:16px;width:600px;max-width:96vw;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.sol-header{padding:20px 24px 0;flex-shrink:0}
+.sol-title{font-size:18px;font-weight:700;margin-bottom:3px}
+.sol-sub{font-size:12px;color:var(--muted);margin-bottom:14px}
+.sol-close{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:16px}
+.sol-close:hover{color:var(--text)}
+.sol-tabs{display:flex;gap:0;border-bottom:1px solid var(--border);padding:0 24px;flex-shrink:0}
+.sol-tab{padding:9px 16px;font-size:11px;font-weight:600;color:var(--muted);background:transparent;border:none;cursor:pointer;font-family:var(--font);border-bottom:2px solid transparent;transition:all .2s;text-transform:uppercase;letter-spacing:.6px}
+.sol-tab:hover{color:var(--text)}
+.sol-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.sol-body{flex:1;overflow-y:auto;padding:18px 24px 24px}
+.sol-section{margin-bottom:20px}
+.sol-section-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.sol-section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.sol-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);padding:13px 15px;margin-bottom:8px;transition:border-color .2s}
+.sol-card:hover{border-color:var(--ba)}
+.sol-card-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px}
+.sol-card-name{font-size:13px;font-weight:600;color:var(--text);flex:1}
+.sol-badge{font-size:9px;font-family:var(--mono);font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap;flex-shrink:0}
+.sol-badge.tech{background:rgba(0,180,255,.12);color:var(--blue)}
+.sol-badge.policy{background:rgba(0,229,195,.12);color:var(--teal)}
+.sol-badge.infra{background:rgba(240,165,0,.12);color:var(--amber)}
+.sol-badge.nature{background:rgba(0,214,143,.12);color:var(--green)}
+.sol-badge.community{background:rgba(180,100,255,.12);color:#b464ff}
+.sol-desc{font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:7px}
+.sol-kpis{display:flex;gap:6px;flex-wrap:wrap}
+.sol-kpi{font-size:9px;font-family:var(--mono);padding:2px 7px;border-radius:3px;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--dim)}
+.sol-btn{margin-top:14px;width:100%;padding:10px;background:rgba(0,180,255,.1);border:1px solid rgba(0,180,255,.3);border-radius:var(--rs);color:var(--blue);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+.sol-btn:hover{background:rgba(0,180,255,.2)}
+
+/* IMAGE LIGHTBOX */
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:3000;display:none;align-items:center;justify-content:center;cursor:zoom-out}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:90vh;border-radius:var(--r);object-fit:contain}
+
+/* NOTIFICATION */
+.notif{position:fixed;top:70px;right:20px;z-index:4000;background:var(--bg-card);border:1px solid var(--ba);border-radius:var(--r);padding:10px 14px;font-size:12px;min-width:240px;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:slide-in .3s ease;display:none}
+.notif.show{display:block}
+.notif .nt{font-weight:600;color:var(--blue);font-size:11px;font-family:var(--mono);margin-bottom:2px}
+.notif .nm{color:var(--muted);font-size:11px}
+
+/* TABS for sidebar */
+.sb-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.sb-tab{flex:1;padding:9px 5px;font-size:11px;font-weight:500;color:var(--muted);background:transparent;border:none;cursor:pointer;font-family:var(--font);border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.sb-tab:hover{color:var(--text)}
+.sb-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.sb-content{display:none;flex:1;overflow:hidden;flex-direction:column}
+.sb-content.active{display:flex}
+
+/* WEATHER / FLOOD STYLES */
+.wx-header{padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wx-alert{font-size:10px;font-family:var(--mono);font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.wx-alert.minimal{background:rgba(0,214,143,.1);color:var(--green);border:1px solid rgba(0,214,143,.3)}
+.wx-alert.low{background:rgba(0,180,255,.1);color:var(--blue);border:1px solid rgba(0,180,255,.3)}
+.wx-alert.medium{background:rgba(240,165,0,.1);color:var(--amber);border:1px solid rgba(240,165,0,.3)}
+.wx-alert.high{background:rgba(255,77,106,.14);color:var(--red);border:1px solid rgba(255,77,106,.35)}
+.wx-alert.critical{background:rgba(255,40,80,.2);color:#ff1a40;border:1px solid rgba(255,40,80,.5);animation:pdot 1s infinite}
+.wx-alert.unknown{background:rgba(100,100,100,.1);color:var(--dim);border:1px solid var(--border)}
+.wx-source{font-size:9px;color:var(--dim);font-family:var(--mono)}
+.wx-scroll{flex:1;overflow-y:auto;padding:10px 10px 16px}
+.wx-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);padding:11px 13px;margin-bottom:8px;position:relative;overflow:hidden;transition:border-color .2s}
+.wx-card:hover{border-color:var(--ba)}
+.wx-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--wxc,var(--blue));border-radius:3px 0 0 3px}
+.wx-card.minimal{--wxc:var(--green)}
+.wx-card.low{--wxc:var(--blue)}
+.wx-card.medium{--wxc:var(--amber)}
+.wx-card.high{--wxc:var(--red)}
+.wx-card.critical{--wxc:#ff1a40}
+.wx-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:7px}
+.wx-name{font-size:12px;font-weight:600;color:var(--text)}
+.wx-flood-badge{font-size:9px;font-family:var(--mono);font-weight:700;padding:2px 7px;border-radius:20px}
+.wx-flood-badge.minimal{background:rgba(0,214,143,.12);color:var(--green)}
+.wx-flood-badge.low{background:rgba(0,180,255,.12);color:var(--blue)}
+.wx-flood-badge.medium{background:rgba(240,165,0,.12);color:var(--amber)}
+.wx-flood-badge.high{background:rgba(255,77,106,.14);color:var(--red)}
+.wx-flood-badge.critical{background:rgba(255,40,80,.18);color:#ff1a40}
+.wx-flood-badge.unknown{background:rgba(100,100,100,.1);color:var(--dim)}
+.wx-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0}
+.wx-m .v{font-size:13px;font-weight:600;font-family:var(--mono);color:var(--text);display:block}
+.wx-m .u{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-top:1px}
+.wx-risk-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.07);margin:6px 0 3px;overflow:hidden}
+.wx-risk-fill{height:100%;border-radius:3px;transition:width .7s ease}
+.wx-reason{font-size:10px;color:var(--muted);line-height:1.45;margin-top:4px}
+.wx-forecast-row{display:flex;gap:4px;margin-top:7px;overflow-x:auto;padding-bottom:2px}
+.wx-day{flex-shrink:0;width:44px;text-align:center;background:rgba(255,255,255,.03);border-radius:6px;padding:5px 3px}
+.wx-day-date{font-size:8px;color:var(--dim);font-family:var(--mono);display:block;margin-bottom:3px}
+.wx-day-icon{font-size:14px;line-height:1;display:block;margin-bottom:2px}
+.wx-day-mm{font-size:10px;font-weight:600;font-family:var(--mono);color:var(--text);display:block}
+.wx-day-prob{font-size:8px;color:var(--muted);display:block}
+
+.conn-status{display:flex;align-items:center;gap:5px;font-size:10px;font-family:var(--mono);padding:5px 10px;border-radius:20px;border:1px solid}
+.conn-status.connected{color:var(--green);border-color:rgba(0,214,143,.3);background:rgba(0,214,143,.07)}
+.conn-status.disconnected{color:var(--red);border-color:rgba(255,77,106,.3);background:rgba(255,77,106,.07)}
+.conn-status .cdot{width:5px;height:5px;border-radius:50%;background:currentColor;animation:pdot 1.5s infinite}
+.conn-status.disconnected .cdot{animation:none}
+
+@keyframes fade-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fade-in .3s ease forwards}
+
+/* FACTORY MARKERS & PANEL */
+.fac-card{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--rs);padding:13px 15px;position:relative;overflow:hidden;cursor:pointer;transition:all .2s;margin-bottom:8px}
+.fac-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--fc,var(--amber))}
+.fac-card:hover{border-color:var(--ba);transform:translateX(2px)}
+.fac-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px}
+.fac-name{font-size:13px;font-weight:600;color:var(--text);line-height:1.35}
+.fac-type{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:8px;line-height:1.4}
+.fac-impact{display:flex;align-items:center;gap:9px;margin-top:8px}
+.fac-impact-label{font-size:10px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+.fac-bar-wrap{flex:1;height:6px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden}
+.fac-bar{height:100%;border-radius:3px;transition:width .6s ease}
+.fac-impact-val{font-size:11px;font-family:var(--mono);font-weight:600;white-space:nowrap}
+.fac-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.fac-pill{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:4px;border:1px solid rgba(255,255,255,.1);color:var(--muted)}
+.fac-status{font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:10px;white-space:nowrap}
+.fac-status.active{background:rgba(0,214,143,.1);color:var(--green)}
+.fac-status.inactive{background:rgba(255,77,106,.1);color:var(--red)}
+.fac-filter-row{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap;flex-shrink:0}
+.fac-filter{font-size:11px;padding:5px 11px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:var(--font);transition:all .2s;font-weight:500}
+.fac-filter:hover{border-color:var(--ba);color:var(--text)}
+.fac-filter.active{background:rgba(240,165,0,.1);border-color:rgba(240,165,0,.4);color:var(--amber)}
+.fac-filter-label{width:100%;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;font-weight:600;margin-bottom:2px}
+.fac-summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.fac-sum-item{background:rgba(255,255,255,.04);border-radius:8px;padding:9px 6px;text-align:center;border:1px solid rgba(255,255,255,.04)}
+.fac-sum-item .fsv{font-size:18px;font-weight:700;font-family:var(--mono);display:block;line-height:1.1}
+.fac-sum-item .fsl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-top:4px;line-height:1.25}
+.fac-sum-section{grid-column:1/-1;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;font-weight:600;margin-top:2px;padding-bottom:1px}
+.fac-sum-section:first-child{margin-top:0}
+.pu-pollutants{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px}
+.pu-poll-tag{font-size:9px;font-family:var(--mono);padding:1px 5px;border-radius:3px;background:rgba(255,77,106,.1);border:1px solid rgba(255,77,106,.2);color:#ff8fa3}
+.pu-impact-bar{height:6px;border-radius:3px;margin:8px 0 4px;background:rgba(255,255,255,.07)}
+.pu-impact-fill{height:100%;border-radius:3px}
+.pu-notes{font-size:10px;color:var(--muted);line-height:1.5;margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}
+.pu-permits{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}
+.pu-permit{font-size:8px;font-family:var(--mono);padding:1px 5px;border-radius:3px;background:rgba(0,180,255,.08);border:1px solid rgba(0,180,255,.15);color:#60b4ff}
+
+@keyframes live-pulse{0%{box-shadow:0 0 0 0 rgba(0,214,143,.4)}70%{box-shadow:0 0 0 6px rgba(0,214,143,0)}100%{box-shadow:0 0 0 0 rgba(0,214,143,0)}}
+
+/* ─── PREMIUM / PAYWALL ─── */
+.premium-btn{background:linear-gradient(135deg,rgba(255,193,7,.15),rgba(240,165,0,.15));border:1px solid rgba(240,165,0,.45);color:#ffc83d;font-family:var(--font);font-size:12px;font-weight:600;padding:7px 13px;border-radius:var(--rs);cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;position:relative;overflow:hidden}
+.premium-btn:hover{background:linear-gradient(135deg,rgba(255,193,7,.25),rgba(240,165,0,.25));transform:translateY(-1px)}
+.premium-btn .pb-ic{font-size:13px;line-height:1}
+.premium-btn.unlocked{background:rgba(0,214,143,.12);border-color:rgba(0,214,143,.4);color:var(--green)}
+.premium-btn.unlocked:hover{background:rgba(0,214,143,.18)}
+
+.loc-btn.locked{opacity:.55;color:var(--dim)!important;background:rgba(240,165,0,.04)!important;box-shadow:none!important;position:relative}
+.loc-btn.locked .lbd{background:#f0a500!important;opacity:.55}
+.loc-btn.locked::after{content:'🔒';font-size:10px;margin-left:4px;opacity:.85}
+.loc-btn.locked:hover{color:#ffc83d!important;background:rgba(240,165,0,.08)!important;opacity:.85}
+
+.sb-tab.locked{opacity:.62;color:var(--dim)!important}
+.sb-tab.locked::after{content:'🔒';font-size:9px;margin-left:3px;opacity:.85}
+.sb-tab.locked:hover{color:#ffc83d!important}
+
+.mctrl-btn.locked{opacity:.55;color:var(--dim)!important;cursor:pointer}
+.mctrl-btn.locked::after{content:'  🔒';font-size:9px;opacity:.85}
+.mctrl-btn.locked:hover{color:#ffc83d!important}
+
+/* Locked sensor card */
+.mc.locked{opacity:.78;background:linear-gradient(135deg,rgba(240,165,0,.04) 0%,rgba(13,22,35,.4) 100%)}
+.mc.locked::before{background:#ffc83d!important;opacity:.5}
+.mc.locked:hover{transform:translateX(2px);border-color:rgba(240,165,0,.4)!important;opacity:.95}
+.mbadge.mp{background:rgba(240,165,0,.14);color:#ffc83d}
+.mc-locked-msg{font-size:10px;color:var(--muted);line-height:1.5;padding:6px 0 2px;font-style:italic}
+
+/* Locked station marker tooltip */
+.locked-tt{background:#1a1100!important;border:1px solid rgba(255,200,61,.5)!important;color:#ffc83d!important;font-family:var(--font)!important;font-size:11px!important;font-weight:600!important;padding:5px 9px!important;border-radius:6px!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important}
+.locked-tt::before{border-top-color:rgba(255,200,61,.5)!important}
+.leaflet-tooltip-top.locked-tt::before{border-top-color:rgba(255,200,61,.5)!important}
+
+/* Subtle pulse on locked markers so they read as "click me" */
+@keyframes locked-pulse{0%,100%{opacity:.55}50%{opacity:.9}}
+.locked-marker svg circle:nth-child(1){animation:locked-pulse 2.4s ease-in-out infinite}
+
+/* ─── RIVER FLOW ANIMATION ─── */
+@keyframes river-flow{to{stroke-dashoffset:-40}}
+.river-flow{animation:river-flow 1.8s linear infinite;pointer-events:none}
+.river-flow-slow{animation:river-flow 3.2s linear infinite;pointer-events:none}
+
+/* River layer base styles */
+.river-glow{filter:blur(2.5px)}
+.river-main{transition:stroke-width .4s ease, opacity .4s ease}
+.river-main.active{stroke-width:4!important;opacity:1!important}
+
+/* River name label */
+.river-label{background:rgba(8,14,24,.85)!important;border:1px solid var(--ba)!important;border-radius:14px!important;padding:3px 10px!important;font-family:var(--mono)!important;font-size:10px!important;font-weight:600!important;color:var(--text)!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important;backdrop-filter:blur(8px)!important;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;line-height:1.4}
+.river-label.lake{background:rgba(0,180,255,.12)!important;border-color:rgba(0,180,255,.4)!important}
+.river-label::before{display:none!important}
+.river-label::after{display:none!important}
+
+/* Lake glow circle (under marker) */
+.lake-glow{pointer-events:none}
+@keyframes lake-pulse{0%,100%{opacity:.18}50%{opacity:.32}}
+.lake-glow circle{animation:lake-pulse 4s ease-in-out infinite}
+
+/* Locked location button — make lock badge nicer */
+
+/* Paywall modal */
+.paywall-overlay{position:fixed;inset:0;background:rgba(4,8,16,.85);z-index:2500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.paywall-overlay.open{display:flex}
+.paywall-modal{background:linear-gradient(180deg,#0d1623 0%,#101a2b 100%);border:1px solid rgba(240,165,0,.35);border-radius:18px;width:540px;max-width:96vw;max-height:92vh;overflow-y:auto;position:relative;box-shadow:0 25px 70px rgba(0,0,0,.6),0 0 60px rgba(240,165,0,.08)}
+.pw-close{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:16px;transition:all .2s;z-index:5}
+.pw-close:hover{color:var(--text);background:rgba(255,255,255,.1)}
+.pw-hero{padding:26px 28px 18px;text-align:center;border-bottom:1px solid var(--border);background:radial-gradient(ellipse at top,rgba(240,165,0,.12) 0%,transparent 60%)}
+.pw-icon{font-size:38px;margin-bottom:8px;display:block;filter:drop-shadow(0 4px 14px rgba(240,165,0,.45))}
+.pw-title{font-size:22px;font-weight:700;letter-spacing:-.5px;margin-bottom:5px;background:linear-gradient(135deg,#ffd23f,#ffc83d 60%,#f0a500);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#ffc83d}
+.pw-sub{font-size:13px;color:var(--muted);max-width:380px;margin:0 auto;line-height:1.5}
+.pw-body{padding:18px 28px 22px}
+.pw-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.pw-plan{background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--r);padding:14px 14px 12px;position:relative;display:flex;flex-direction:column}
+.pw-plan.premium{border-color:rgba(240,165,0,.45);background:linear-gradient(180deg,rgba(240,165,0,.06) 0%,rgba(240,165,0,.02) 100%)}
+.pw-plan-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.pw-plan.premium .pw-plan-name{color:#ffc83d}
+.pw-plan-price{font-size:22px;font-weight:700;font-family:var(--mono);margin-bottom:1px;color:var(--text)}
+.pw-plan-price small{font-size:11px;color:var(--muted);font-weight:400}
+.pw-plan-tag{font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:10px}
+.pw-feat{font-size:11px;color:var(--muted);line-height:1.5;display:flex;align-items:flex-start;gap:6px;padding:3px 0}
+.pw-feat .pf-ic{flex-shrink:0;line-height:1.4}
+.pw-feat.yes{color:var(--text)}
+.pw-feat.no{color:var(--dim);opacity:.55}
+.pw-form{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.pw-form-title{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;font-family:var(--mono);display:flex;align-items:center;gap:6px}
+.pw-row{display:grid;gap:8px;margin-bottom:8px}
+.pw-row.two{grid-template-columns:1fr 1fr}
+.pw-input{width:100%;background:var(--bg-card2);border:1px solid var(--border);border-radius:var(--rs);padding:9px 11px;font-family:var(--mono);font-size:12px;color:var(--text);transition:border-color .2s;outline:none}
+.pw-input:focus{border-color:rgba(240,165,0,.45)}
+.pw-input::placeholder{color:var(--dim)}
+.pw-label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;display:block;font-family:var(--mono)}
+.pw-cta{width:100%;padding:13px;background:linear-gradient(135deg,#ffc83d,#f0a500);border:none;border-radius:var(--rs);color:#1a1100;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:8px}
+.pw-cta:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(240,165,0,.35)}
+.pw-cta:disabled{opacity:.6;cursor:wait;transform:none}
+.pw-secure{text-align:center;font-size:10px;color:var(--dim);margin-top:10px;font-family:var(--mono)}
+.pw-status{font-size:11px;text-align:center;margin-top:8px;font-family:var(--mono);min-height:14px}
+.pw-status.err{color:var(--red)}
+.pw-status.ok{color:var(--green)}
+
+@keyframes pw-success-pop{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:1}}
+.pw-success{text-align:center;padding:30px 20px;animation:pw-success-pop .5s ease}
+.pw-success-ic{font-size:54px;margin-bottom:10px;display:block}
+.pw-success-title{font-size:20px;font-weight:700;color:var(--green);margin-bottom:6px}
+.pw-success-msg{font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+.pw-success-btn{padding:10px 26px;background:rgba(0,214,143,.12);border:1px solid rgba(0,214,143,.4);border-radius:var(--rs);color:var(--green);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.pw-success-btn:hover{background:rgba(0,214,143,.2)}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">💧</div>
+    <div>
+      <h1>AquaMK</h1>
+      <span>Водна мониторинг платформа · Македонија</span>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="src-badge cop" id="badge-cop"><div class="dot"></div>Copernicus</div>
+    <div class="src-badge gal" id="badge-gal"><div class="dot"></div>Galileo</div>
+    <div class="src-badge egn" id="badge-egn"><div class="dot"></div>EGNUS</div>
+    <div class="conn-status disconnected" id="conn-status"><span class="cdot"></span><span id="conn-label">Се поврзувам...</span></div>
+    <div class="update-pill" id="last-update">—</div>
+    <button class="premium-btn" id="premium-btn" onclick="openPaywall()"><span class="pb-ic">✨</span><span id="premium-btn-label">Premium</span></button>
+    <button class="report-btn" onclick="openReport()">⚠ Пријави</button>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-head">
+      <h2>Режим на приказ</h2>
+      <div class="mode-toggle" style="grid-template-columns:1fr 1fr 1fr;gap:6px">
+        <button class="mode-btn active" id="btn-poll" onclick="setMode('pollution')" style="font-size:11px;padding:10px 6px"><span>🔵</span> Загаденост</button>
+        <button class="mode-btn" id="btn-dis"  onclick="setMode('disaster')"  style="font-size:11px;padding:10px 6px"><span>⚠️</span> Незгоди</button>
+        <button class="mode-btn" id="btn-acc"  onclick="setMode('access')"    style="font-size:11px;padding:10px 6px"><span>💧</span> Пристапност</button>
+      </div>
+    </div>
+
+    <div class="gnss-strip">
+      <span class="gl">GAL</span><span class="gs">·</span>
+      <span>Точност:</span><span class="gv" id="gnss-acc">—</span><span class="gs">·</span>
+      <span>Сат:</span><span class="gv" id="gnss-sats">—</span><span class="gs">·</span>
+      <span>HDOP:</span><span class="gv" id="gnss-hdop">—</span><span class="gs">·</span>
+      <span>URE:</span><span class="gv" id="gnss-ure">—</span>
+    </div>
+
+    <!-- TABS -->
+    <div class="sb-tabs">
+      <button class="sb-tab active" onclick="showTab('sensors')">Сензори</button>
+      <button class="sb-tab" onclick="showTab('reports')">Пријави <span id="rep-count-badge" style="background:rgba(255,77,106,.2);color:#ff4d6a;padding:1px 5px;border-radius:10px;font-size:9px;margin-left:2px">0</span></button>
+      <button class="sb-tab" onclick="showTab('factories')">⚠ Загадувачи</button>
+      <button class="sb-tab" id="tab-btn-weather" onclick="showTab('weather')">🌧 Поплави</button>
+    </div>
+
+    <!-- SENSORS TAB -->
+    <div class="sb-content active" id="tab-sensors">
+      <div class="metrics-scroll" id="metrics-list">
+        <div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Се вчитуваат сензори...</div>
+      </div>
+    </div>
+
+    <!-- REPORTS TAB -->
+    <div class="sb-content" id="tab-reports">
+      <div class="reports-feed" id="reports-feed">
+        <div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Нема пријави</div>
+      </div>
+    </div>
+
+    <!-- ZAGADUVACI TAB -->
+    <div class="sb-content" id="tab-factories">
+      <div class="fac-summary" id="fac-summary">
+        <div class="fac-sum-section">По ризик</div>
+        <div class="fac-sum-item"><span class="fsv" id="fac-count-high" style="color:var(--red)">—</span><span class="fsl">Висок</span></div>
+        <div class="fac-sum-item"><span class="fsv" id="fac-count-med" style="color:var(--amber)">—</span><span class="fsl">Среден</span></div>
+        <div class="fac-sum-item"><span class="fsv" id="fac-count-low" style="color:var(--green)">—</span><span class="fsl">Низок</span></div>
+        <div class="fac-sum-section">По тип</div>
+        <div class="fac-sum-item"><span class="fsv" id="fac-count-fac" style="color:var(--blue)">—</span><span class="fsl">🏭 Фабрики</span></div>
+        <div class="fac-sum-item"><span class="fsv" id="fac-count-mine" style="color:var(--amber)">—</span><span class="fsl">⛏️ Рудници</span></div>
+        <div class="fac-sum-item"><span class="fsv" id="fac-count-landfill" style="color:var(--teal)">—</span><span class="fsl">🗑️ Депонии</span></div>
+      </div>
+      <div class="fac-filter-row">
+        <span class="fac-filter-label">Филтрирај по ризик</span>
+        <button class="fac-filter active" onclick="filterFactories('all',this)">Сите</button>
+        <button class="fac-filter" onclick="filterFactories('high',this)">🔴 Висок</button>
+        <button class="fac-filter" onclick="filterFactories('medium',this)">🟡 Среден</button>
+        <button class="fac-filter" onclick="filterFactories('low',this)">🟢 Низок</button>
+      </div>
+      <div class="fac-filter-row">
+        <span class="fac-filter-label">Филтрирај по тип</span>
+        <button class="fac-filter active" onclick="filterFactoryCategory('all',this)">Сите</button>
+        <button class="fac-filter" onclick="filterFactoryCategory('factory',this)">🏭 Фабрики</button>
+        <button class="fac-filter" onclick="filterFactoryCategory('mine',this)">⛏️ Рудници</button>
+        <button class="fac-filter" onclick="filterFactoryCategory('landfill',this)">🗑️ Депонии</button>
+      </div>
+      <div class="metrics-scroll" id="factories-list">
+        <div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Се вчитуваат...</div>
+      </div>
+    </div>
+    <!-- ACCESSIBILITY TAB -->
+    <div class="sb-content" id="tab-access">
+      <div class="metrics-scroll" id="access-list">
+        <div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Изберете режим Пристапност</div>
+      </div>
+    </div>
+
+    <!-- WEATHER / FLOOD RISK TAB -->
+    <div class="sb-content" id="tab-weather">
+      <div class="wx-header">
+        <div>
+          <div style="font-size:11px;font-weight:600;color:var(--text)">Поплавен ризик — 7 дена</div>
+          <div class="wx-source" id="wx-source-label">Open-Meteo / Copernicus ERA5</div>
+        </div>
+        <div class="wx-alert minimal" id="wx-national-alert">—</div>
+      </div>
+      <div class="wx-scroll" id="wx-cards-list">
+        <div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Се вчитуваат временски податоци...</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAP -->
+  <div class="map-area">
+    <div id="map"></div>
+
+    <div class="loc-picker">
+      <button class="loc-btn active" id="loc-vardar" style="--lc:#ff4d6a" onclick="selectLocation('vardar')"><span class="lbd"></span>р. Вардар</button>
+      <button class="loc-btn" id="loc-crn_drim"   style="--lc:#4fc3f7" onclick="selectLocation('crn_drim')"><span class="lbd"></span>р. Црн Дрим</button>
+      <button class="loc-btn" id="loc-bregalnica" style="--lc:#ff80ab" onclick="selectLocation('bregalnica')"><span class="lbd"></span>р. Брегалница</button>
+      <button class="loc-btn" id="loc-crna_reka"  style="--lc:#ef5350" onclick="selectLocation('crna_reka')"><span class="lbd"></span>р. Црна Река</button>
+      <button class="loc-btn" id="loc-pchinja"    style="--lc:#26c6da" onclick="selectLocation('pchinja')"><span class="lbd"></span>р. Пчиња</button>
+      <button class="loc-btn" id="loc-treska"     style="--lc:#66bb6a" onclick="selectLocation('treska')"><span class="lbd"></span>р. Треска</button>
+      <span class="loc-sep"></span>
+      <button class="loc-btn" id="loc-ohrid"   style="--lc:#00d68f" onclick="selectLocation('ohrid')"><span class="lbd"></span>Охридско</button>
+      <button class="loc-btn" id="loc-prespa"  style="--lc:#00b4ff" onclick="selectLocation('prespa')"><span class="lbd"></span>Преспанско</button>
+      <button class="loc-btn" id="loc-dojran"  style="--lc:#7c5cff" onclick="selectLocation('dojran')"><span class="lbd"></span>Дојранско</button>
+      <button class="loc-btn" id="loc-tikvesh" style="--lc:#ff8c42" onclick="selectLocation('tikvesh')"><span class="lbd"></span>Тиквешко</button>
+      <button class="loc-btn" id="loc-kozjak"  style="--lc:#00e5c3" onclick="selectLocation('kozjak')"><span class="lbd"></span>Козјак</button>
+      <button class="loc-btn" id="loc-mavrovo" style="--lc:#c79bff" onclick="selectLocation('mavrovo')"><span class="lbd"></span>Мавровско</button>
+      <button class="loc-btn" id="loc-debar"   style="--lc:#ffd23f" onclick="selectLocation('debar')"><span class="lbd"></span>Дебарско</button>
+    </div>
+
+    <div class="map-ctrl">
+      <button class="mctrl-btn active" id="ctrl-border"   onclick="toggleLayer('border')">🇲🇰 Граница</button>
+      <button class="mctrl-btn active" id="ctrl-wqi"      onclick="toggleLayer('wqi')">WQI слој</button>
+      <button class="mctrl-btn"        id="ctrl-reports"    onclick="toggleLayer('reports')">Пријави</button>
+      <button class="mctrl-btn"        id="ctrl-factories"  onclick="toggleLayer('factories')">⚠ Загадувачи</button>
+      <button class="mctrl-btn"        onclick="refreshData()">⟳ Освежи</button>
+    </div>
+
+    <div class="map-legend">
+      <div class="leg-title" id="leg-title">Квалитет на вода (WQI)</div>
+      <div id="leg-items"></div>
+    </div>
+
+    <div class="status-bar">
+      <div class="spill live"><div class="sdot"></div><span id="status-text">Live · SSE</span></div>
+      <div class="spill"><span id="coord-disp">41.6° N · 21.7° E</span></div>
+    </div>
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div class="detail-panel" id="detail-panel">
+    <div class="dp-info" id="dp-info">
+      <div>
+        <div class="dp-name" id="dp-name">р. Вардар</div>
+        <div class="dp-type" id="dp-type">РЕКА · MK-VAR</div>
+        <div class="dp-big">
+          <span class="dp-big-val" id="dp-wqi" style="color:#ff4d6a">—</span>
+          <span class="dp-big-unit">WQI</span>
+        </div>
+        <div class="dp-big-lbl">Индекс на квалитет на вода</div>
+      </div>
+      <div class="dp-pills" id="dp-pills"></div>
+    </div>
+    <div class="dp-chart-col">
+      <div class="dp-chart-lbl">14-дн. тренд <span class="dp-chart-val" id="dp-trend-v" style="font-size:12px">—</span></div>
+      <div class="dp-canvas-wrap"><canvas id="dp-trend"></canvas></div>
+    </div>
+    <div class="dp-chart-col">
+      <div class="dp-chart-lbl">Метрики <span class="dp-chart-val" id="dp-ph-v">—</span></div>
+      <div class="dp-stat-grid" id="dp-stats"></div>
+    </div>
+    <div class="dp-chart-col">
+      <div class="dp-chart-lbl">Sentinel-3 / Проток <span class="dp-chart-val" id="dp-chl-v">—</span></div>
+      <div class="dp-canvas-wrap"><canvas id="dp-chl"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- REPORT MODAL -->
+<div class="report-overlay" id="report-overlay" onclick="handleOverlayClick(event)">
+  <div class="report-modal">
+    <button class="rm-close" onclick="closeReport()">✕</button>
+    <div class="rm-title" id="rm-title">⚠ Пријави загадување</div>
+    <div class="rm-sub" id="rm-sub">Помогни во следењето — пријави забележано загадување на водата</div>
+
+    <div class="rm-field">
+      <label class="rm-label">Тип на пријава</label>
+      <div class="rm-type-grid">
+        <button class="type-btn poll active" id="type-btn-poll" onclick="setReportType('pollution')">
+          <span class="ti">💧</span>
+          <span class="tt">Загадување</span>
+          <span class="ts">пена · мирис · мртви риби</span>
+        </button>
+        <button class="type-btn acc" id="type-btn-acc" onclick="setReportType('accident')">
+          <span class="ti">⚠️</span>
+          <span class="tt">Несреќа</span>
+          <span class="ts">поплава · излевање · акцидент</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="rm-field">
+      <label class="rm-label">Локација</label>
+      <select class="rm-select" id="rep-loc">
+        <option value="Вардар — Скопје">Вардар — Скопје</option>
+        <option value="Вардар — Велес">Вардар — Велес</option>
+        <option value="Вардар — Гевгелија">Вардар — Гевгелија</option>
+        <option value="Охридско Езеро">Охридско Езеро</option>
+        <option value="Преспанско Езеро">Преспанско Езеро</option>
+        <option value="Друга локација">Друга локација...</option>
+      </select>
+    </div>
+
+    <div class="rm-field" id="custom-loc-field" style="display:none">
+      <label class="rm-label">Опишете ја локацијата</label>
+      <input class="rm-input" id="rep-custom-loc" placeholder="пр. Вардар кај с. Сарај">
+    </div>
+
+    <div class="rm-field">
+      <label class="rm-label">GPS координати (опционално)</label>
+      <div class="rm-geo">
+        <input class="rm-input" id="rep-lat" placeholder="Lat" style="width:100px">
+        <input class="rm-input" id="rep-lng" placeholder="Lng" style="width:100px">
+        <button class="geo-btn" onclick="getGPS()">📍 GPS</button>
+      </div>
+    </div>
+
+    <div class="rm-field">
+      <label class="rm-label">Сериозност</label>
+      <div class="rm-sev-grid">
+        <button class="sev-btn low" onclick="setSev('low',this)">🟢 Ниска</button>
+        <button class="sev-btn med active" onclick="setSev('medium',this)">🟡 Средна</button>
+        <button class="sev-btn high" onclick="setSev('high',this)">🔴 Висока</button>
+      </div>
+    </div>
+
+    <div class="rm-field">
+      <label class="rm-label" id="rm-desc-label">Опис на загадувањето</label>
+      <textarea class="rm-textarea" id="rep-desc" placeholder="Опишете ја ситуацијата: боја на вода, мирис, пена, мртви риби, индустриски испуштања..."></textarea>
+    </div>
+
+    <div class="rm-field">
+      <label class="rm-label">Прикачи слика (опционално)</label>
+      <div class="img-drop" id="img-drop" onclick="document.getElementById('img-input').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="handleDrop(event)">
+        📷 Кликни или влечи слика тука
+      </div>
+      <input type="file" id="img-input" accept="image/*" style="display:none" onchange="handleImgSelect(event)">
+      <div class="img-preview" id="img-preview"><img id="img-thumb" src=""></div>
+    </div>
+
+    <button class="rm-submit" id="rep-submit" onclick="submitReport()">Испрати пријава</button>
+    <div id="rep-status" style="font-size:11px;color:var(--muted);text-align:center;margin-top:8px;font-family:var(--mono)"></div>
+  </div>
+</div>
+
+<!-- SOLUTIONS MODAL -->
+<div class="solutions-overlay" id="solutions-overlay" onclick="handleSolOverlayClick(event)">
+  <div class="solutions-modal">
+    <div class="sol-header">
+      <div class="sol-title" id="sol-title">Можни решенија</div>
+      <div class="sol-sub" id="sol-sub">Препораки за подобрување на состојбата со водите</div>
+      <button class="sol-close" onclick="closeSolutions()">✕</button>
+    </div>
+    <div class="sol-tabs">
+      <button class="sol-tab active" onclick="showSolTab('tech')">🔬 Технолошки</button>
+      <button class="sol-tab" onclick="showSolTab('policy')">📋 Политики</button>
+      <button class="sol-tab" onclick="showSolTab('nature')">🌿 Природни</button>
+      <button class="sol-tab" onclick="showSolTab('community')">👥 Заедница</button>
+    </div>
+    <div class="sol-body" id="sol-body"></div>
+  </div>
+</div>
+
+<!-- PAYWALL MODAL -->
+<div class="paywall-overlay" id="paywall-overlay" onclick="handlePaywallOverlayClick(event)">
+  <div class="paywall-modal">
+    <button class="pw-close" onclick="closePaywall()">✕</button>
+    <div id="paywall-content">
+      <div class="pw-hero">
+        <span class="pw-icon">✨</span>
+        <div class="pw-title" id="pw-title">Отклучи AquaMK Premium</div>
+        <div class="pw-sub" id="pw-sub">Пристап до сите 13 локации, прогноза за поплави, индустриски загадувачи и решенија за пристапност до вода.</div>
+      </div>
+      <div class="pw-body">
+        <div class="pw-plans">
+          <div class="pw-plan">
+            <div class="pw-plan-name">Free</div>
+            <div class="pw-plan-price">0 ден<small>/месец</small></div>
+            <div class="pw-plan-tag">Тековен план</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Сензори за загаденост</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Граѓански пријави</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Пристапност до вода</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Охрид · Преспа · Вардар (Скопје · Велес · Гевгелија)</div>
+            <div class="pw-feat no"><span class="pf-ic">✕</span> Прогноза за поплави</div>
+            <div class="pw-feat no"><span class="pf-ic">✕</span> Индустриски загадувачи</div>
+          </div>
+          <div class="pw-plan premium">
+            <div class="pw-plan-name">⭐ Premium</div>
+            <div class="pw-plan-price">299 ден<small>/месец</small></div>
+            <div class="pw-plan-tag">или 2,990 ден/год · -16%</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Сѐ од Free</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Сите 13 локации</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> 🌧 Поплавен ризик · 7 дена</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> ⚠ Загадувачи (фабрики · рудници · депонии)</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> 💡 Препораки и решенија</div>
+            <div class="pw-feat yes"><span class="pf-ic">✓</span> Sentinel-3 Chl-a · Galileo RTK</div>
+          </div>
+        </div>
+
+        <div class="pw-form">
+          <div class="pw-form-title">💳 Платежни податоци</div>
+          <div class="pw-row">
+            <label class="pw-label">Име на картичката</label>
+            <input class="pw-input" id="pw-cardname" placeholder="MARKO MARKOSKI" autocomplete="cc-name">
+          </div>
+          <div class="pw-row">
+            <label class="pw-label">Број на картичка</label>
+            <input class="pw-input" id="pw-cardnum" placeholder="4242 4242 4242 4242" autocomplete="cc-number" inputmode="numeric" maxlength="23">
+          </div>
+          <div class="pw-row two">
+            <div>
+              <label class="pw-label">Истекува (ММ/ГГ)</label>
+              <input class="pw-input" id="pw-cardexp" placeholder="12/28" autocomplete="cc-exp" inputmode="numeric" maxlength="5">
+            </div>
+            <div>
+              <label class="pw-label">CVC</label>
+              <input class="pw-input" id="pw-cardcvc" placeholder="123" autocomplete="cc-csc" inputmode="numeric" maxlength="4">
+            </div>
+          </div>
+        </div>
+
+        <button class="pw-cta" id="pw-cta" onclick="submitPayment()">
+          <span>🔓 Активирај Premium · 299 ден</span>
+        </button>
+        <div class="pw-secure">🔒 Безбедна трансакција · SSL криптирано · Demo simulation</div>
+        <div class="pw-status" id="pw-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lightbox-img" src="">
+</div>
+
+<!-- NOTIF -->
+<div class="notif" id="notif">
+  <div class="nt" id="notif-t"></div>
+  <div class="nm" id="notif-m"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════
+const API = {
+  base:    '',       // same-origin: backend serves this file
+  data:    '/api/data',
+  reports: '/api/reports',
+  stream:  '/api/stream',
+  weather: '/api/weather',
+};
+
+// Chart global options
+Chart.defaults.color = '#3d5a7a';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+const CHART_OPTS = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor:'#0d1623', borderColor:'rgba(0,180,255,.25)', borderWidth:1,
+    titleColor:'#e8f4ff', bodyColor:'#6b8aad',
+    titleFont:{family:'Outfit',size:11}, bodyFont:{family:'JetBrains Mono',size:10},
+  }},
+  scales: {
+    x:{ grid:{color:'rgba(255,255,255,.04)'}, ticks:{color:'#3d5a7a',font:{size:8,family:'JetBrains Mono'}} },
+    y:{ grid:{color:'rgba(255,255,255,.04)'}, ticks:{color:'#3d5a7a',font:{size:8,family:'JetBrains Mono'}} },
+  },
+};
+
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+let map, markers=[], reportMarkers=[], charts={}, sse=null;
+let mode='pollution', selLoc='vardar', sensorData={}, reportSeverity='medium';
+let imgBase64=null, wqiVisible=true, reportsVisible=false;
+let borderLayer=null, borderVisible=true;
+let allReports=[];
+let repType='pollution';   // 'pollution' or 'accident' — chosen in modal
+
+// ═══════════════════════════════════════════════════
+//  PREMIUM / PAYWALL STATE
+// ═══════════════════════════════════════════════════
+// Free users get access to:
+//   • Sections: pollution sensors, accident reports, water accessibility
+//   • Locations: Vardar (river), Ohrid, Prespa
+//   • Stations along Vardar: only Skopje, Veles, Gevgelija (4 others locked)
+//   • Locked: Floods (поплави), Polluters (загадувачи), all other 10 locations
+const FREE_LOCATIONS = new Set(['vardar','ohrid','prespa']);
+// Within Vardar (which is a free location), only these 3 stations are free.
+// The other 4 (Gostivar, Tetovo, Negotino, Valandovo) require Premium.
+const FREE_VARDAR_STATIONS = new Set(['vardar_skopje','vardar_veles','vardar_gevgeli']);
+const LOCKED_TABS    = new Set(['weather','factories']);    // sb-tabs locked for free users
+const LOCKED_LAYERS  = new Set(['factories']);              // map ctrl buttons locked for free users
+const LOCKED_MODES   = new Set([]);                          // all 3 modes available to free
+
+let isPremium = false;
+try { isPremium = localStorage.getItem('aquamk_premium') === '1'; } catch(_){}
+
+function isLocationLocked(locKey)  { return !isPremium && !FREE_LOCATIONS.has(locKey); }
+function isTabLocked(tab)          { return !isPremium && LOCKED_TABS.has(tab); }
+function isLayerLocked(layer)      { return !isPremium && LOCKED_LAYERS.has(layer); }
+function isModeLocked(m)           { return !isPremium && LOCKED_MODES.has(m); }
+// Station-level lock: returns true if this station should be locked for free users
+function isStationLocked(stationId) {
+  if (isPremium) return false;
+  const st = STATIONS_MAP.find(s => s.id === stationId);
+  if (!st) return false;
+  if (!FREE_LOCATIONS.has(st.loc)) return true;             // location itself is locked
+  if (st.loc === 'vardar' && !FREE_VARDAR_STATIONS.has(stationId)) return true;  // sub-station lock
+  return false;
+}
+
+function applyPremiumState() {
+  // Header button
+  const pbtn = document.getElementById('premium-btn');
+  const plbl = document.getElementById('premium-btn-label');
+  if (pbtn && plbl) {
+    if (isPremium) {
+      pbtn.classList.add('unlocked');
+      pbtn.querySelector('.pb-ic').textContent = '⭐';
+      plbl.textContent = 'Premium активен';
+    } else {
+      pbtn.classList.remove('unlocked');
+      pbtn.querySelector('.pb-ic').textContent = '✨';
+      plbl.textContent = 'Premium';
+    }
+  }
+
+  // Locked location buttons
+  Object.keys(LOC).forEach(k => {
+    const el = document.getElementById(`loc-${k}`);
+    if (!el) return;
+    el.classList.toggle('locked', isLocationLocked(k));
+  });
+
+  // Locked sb-tabs
+  document.querySelectorAll('.sb-tab').forEach(b => {
+    const onclickAttr = b.getAttribute('onclick') || '';
+    let tab = null;
+    if (onclickAttr.includes("'weather'"))   tab = 'weather';
+    else if (onclickAttr.includes("'factories'")) tab = 'factories';
+    else if (onclickAttr.includes("'reports'"))   tab = 'reports';
+    else if (onclickAttr.includes("'sensors'"))   tab = 'sensors';
+    if (tab) b.classList.toggle('locked', isTabLocked(tab));
+  });
+
+  // Locked map control buttons
+  const facBtn = document.getElementById('ctrl-factories');
+  if (facBtn) facBtn.classList.toggle('locked', isLayerLocked('factories'));
+
+  // Re-render station markers + sidebar so station-level locks update
+  if (window.map && typeof updateMarkers === 'function') {
+    updateMarkers();
+    if (typeof renderSidebar === 'function') renderSidebar();
+  }
+}
+
+function setPremium(on) {
+  isPremium = !!on;
+  try { localStorage.setItem('aquamk_premium', on ? '1' : '0'); } catch(_){}
+  applyPremiumState();
+}
+
+// ═══════════════════════════════════════════════════
+//  PAYWALL MODAL
+// ═══════════════════════════════════════════════════
+function openPaywall(reason, target) {
+  // Rebuild content based on current premium state
+  if (isPremium) {
+    showPremiumActiveView();
+  } else {
+    rebuildPaywallForm();
+  }
+
+  // Customize hero message based on what the user tried to access (only when not premium)
+  if (!isPremium) {
+    const t = document.getElementById('pw-title');
+    const s = document.getElementById('pw-sub');
+    if (t && s) {
+      if (reason === 'location') {
+        t.textContent = '🔒 Локацијата е дел од Premium';
+        s.textContent = `Бесплатниот план вклучува р. Вардар (Скопје · Велес · Гевгелија), Охридско и Преспанско Езеро. Отклучи Premium за пристап до сите 13 локации.`;
+      } else if (reason === 'station') {
+        const st = STATIONS_MAP.find(x => x.id === target);
+        const stName = st ? st.name : 'оваа станица';
+        t.textContent = '🔒 Станицата е дел од Premium';
+        s.textContent = `${stName} е достапна само за Premium корисници. Бесплатниот план вклучува само Скопје, Велес и Гевгелија по течението на Вардар.`;
+      } else if (reason === 'tab' && target === 'weather') {
+        t.textContent = '🌧 Поплавен ризик · Premium';
+        s.textContent = '7-дневна прогноза за поплави преку Copernicus ERA5 и Open-Meteo е достапна за Premium корисници.';
+      } else if (reason === 'tab' && target === 'factories') {
+        t.textContent = '⚠ Загадувачи · Premium';
+        s.textContent = 'Пристап до базата на индустриски загадувачи (фабрики · рудници · депонии) со анализа на ризик.';
+      } else if (reason === 'layer' && target === 'factories') {
+        t.textContent = '⚠ Загадувачи · Premium';
+        s.textContent = 'Слојот со индустриски загадувачи на мапата е дел од Premium планот.';
+      }
+    }
+  }
+  document.getElementById('paywall-overlay').classList.add('open');
+}
+
+function closePaywall() {
+  document.getElementById('paywall-overlay').classList.remove('open');
+}
+
+function handlePaywallOverlayClick(e) {
+  if (e.target === document.getElementById('paywall-overlay')) closePaywall();
+}
+
+function showPremiumActiveView() {
+  const c = document.getElementById('paywall-content');
+  if (!c) return;
+  c.innerHTML = `
+    <div class="pw-hero">
+      <span class="pw-icon">⭐</span>
+      <div class="pw-title" id="pw-title">Premium активен</div>
+      <div class="pw-sub" id="pw-sub">Имаш пристап до сите функции на AquaMK. Благодариме за поддршката!</div>
+    </div>
+    <div class="pw-body" style="text-align:center;padding:24px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:18px;text-align:left">
+        <div style="background:rgba(0,214,143,.08);border:1px solid rgba(0,214,143,.25);border-radius:10px;padding:11px"><div style="font-size:18px;margin-bottom:4px">🗺️</div><div style="font-size:11px;font-weight:600;color:var(--green)">13 локации</div><div style="font-size:10px;color:var(--muted);margin-top:2px">Сите реки и езера</div></div>
+        <div style="background:rgba(0,214,143,.08);border:1px solid rgba(0,214,143,.25);border-radius:10px;padding:11px"><div style="font-size:18px;margin-bottom:4px">🌧</div><div style="font-size:11px;font-weight:600;color:var(--green)">Поплави</div><div style="font-size:10px;color:var(--muted);margin-top:2px">7-дневна прогноза</div></div>
+        <div style="background:rgba(0,214,143,.08);border:1px solid rgba(0,214,143,.25);border-radius:10px;padding:11px"><div style="font-size:18px;margin-bottom:4px">⚠</div><div style="font-size:11px;font-weight:600;color:var(--green)">Загадувачи</div><div style="font-size:10px;color:var(--muted);margin-top:2px">Фабрики · рудници</div></div>
+      </div>
+      <button class="pw-success-btn" onclick="closePaywall()">Затвори ✨</button>
+      <div style="margin-top:14px"><button onclick="cancelPremium()" style="background:none;border:none;color:var(--dim);font-size:11px;font-family:var(--mono);cursor:pointer;text-decoration:underline">Откажи Premium (demo)</button></div>
+    </div>`;
+}
+
+function formatCardNumber(v) {
+  return v.replace(/\D/g,'').slice(0,19).replace(/(.{4})/g,'$1 ').trim();
+}
+function formatExpiry(v) {
+  const digits = v.replace(/\D/g,'').slice(0,4);
+  if (digits.length < 3) return digits;
+  return digits.slice(0,2) + '/' + digits.slice(2);
+}
+
+function validatePayment(num, exp, cvc, name) {
+  const numDigits = num.replace(/\s/g,'');
+  if (!name || name.trim().length < 3) return 'Внесете име на картичката';
+  if (numDigits.length < 13 || numDigits.length > 19) return 'Невалиден број на картичка';
+  if (!/^\d+$/.test(numDigits)) return 'Бројот треба да содржи само цифри';
+  // Luhn check
+  let sum = 0, alt = false;
+  for (let i = numDigits.length - 1; i >= 0; i--) {
+    let n = parseInt(numDigits[i], 10);
+    if (alt) { n *= 2; if (n > 9) n -= 9; }
+    sum += n; alt = !alt;
+  }
+  if (sum % 10 !== 0) return 'Невалиден број на картичка (Luhn)';
+  const m = exp.match(/^(\d{2})\/(\d{2})$/);
+  if (!m) return 'Невалиден формат на истек (ММ/ГГ)';
+  const mm = parseInt(m[1],10), yy = 2000 + parseInt(m[2],10);
+  if (mm < 1 || mm > 12) return 'Невалиден месец';
+  const now = new Date();
+  const expDate = new Date(yy, mm, 0, 23, 59, 59);
+  if (expDate < now) return 'Картичката е истечена';
+  if (!/^\d{3,4}$/.test(cvc)) return 'Невалиден CVC';
+  return null;
+}
+
+function submitPayment() {
+  const name = document.getElementById('pw-cardname').value;
+  const num  = document.getElementById('pw-cardnum').value;
+  const exp  = document.getElementById('pw-cardexp').value;
+  const cvc  = document.getElementById('pw-cardcvc').value;
+  const status = document.getElementById('pw-status');
+  const cta = document.getElementById('pw-cta');
+
+  const err = validatePayment(num, exp, cvc, name);
+  if (err) {
+    status.className = 'pw-status err';
+    status.textContent = '⚠ ' + err;
+    return;
+  }
+
+  // Simulate processing
+  cta.disabled = true;
+  cta.innerHTML = '<span>⏳ Се процесира...</span>';
+  status.className = 'pw-status';
+  status.textContent = 'Се поврзуваме со банката...';
+
+  setTimeout(() => {
+    setPremium(true);
+    showPaymentSuccess();
+  }, 1400);
+}
+
+function showPaymentSuccess() {
+  const c = document.getElementById('paywall-content');
+  c.innerHTML = `
+    <div class="pw-success">
+      <span class="pw-success-ic">🎉</span>
+      <div class="pw-success-title">Premium активен!</div>
+      <div class="pw-success-msg">Имаш пристап до сите 13 локации, прогноза за поплави, индустриски загадувачи и решенија за вода. Благодариме за поддршката!</div>
+      <button class="pw-success-btn" onclick="closePaywall()">Истражи го AquaMK ✨</button>
+    </div>`;
+}
+
+function restorePaywallForm() {
+  // legacy hook — kept for safety, no-op now (rebuild happens on open)
+}
+
+function cancelPremium() {
+  setPremium(false);
+  closePaywall();
+  notify('Premium', 'Premium е откажан · вратен си на Free план');
+}
+
+function rebuildPaywallForm() {
+  const c = document.getElementById('paywall-content');
+  if (!c) return;
+  c.innerHTML = `
+    <div class="pw-hero">
+      <span class="pw-icon">✨</span>
+      <div class="pw-title" id="pw-title">Отклучи AquaMK Premium</div>
+      <div class="pw-sub" id="pw-sub">Пристап до сите 13 локации, прогноза за поплави, индустриски загадувачи и решенија за пристапност до вода.</div>
+    </div>
+    <div class="pw-body">
+      <div class="pw-plans">
+        <div class="pw-plan">
+          <div class="pw-plan-name">Free</div>
+          <div class="pw-plan-price">0 ден<small>/месец</small></div>
+          <div class="pw-plan-tag">Тековен план</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Сензори за загаденост</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Граѓански пријави</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Пристапност до вода</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Охрид · Преспа · Вардар (Скопје · Велес · Гевгелија)</div>
+          <div class="pw-feat no"><span class="pf-ic">✕</span> Прогноза за поплави</div>
+          <div class="pw-feat no"><span class="pf-ic">✕</span> Индустриски загадувачи</div>
+        </div>
+        <div class="pw-plan premium">
+          <div class="pw-plan-name">⭐ Premium</div>
+          <div class="pw-plan-price">299 ден<small>/месец</small></div>
+          <div class="pw-plan-tag">или 2,990 ден/год · -16%</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Сѐ од Free</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Сите 13 локации</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> 🌧 Поплавен ризик · 7 дена</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> ⚠ Загадувачи (фабрики · рудници · депонии)</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> 💡 Препораки и решенија</div>
+          <div class="pw-feat yes"><span class="pf-ic">✓</span> Sentinel-3 Chl-a · Galileo RTK</div>
+        </div>
+      </div>
+      <div class="pw-form">
+        <div class="pw-form-title">💳 Платежни податоци</div>
+        <div class="pw-row"><label class="pw-label">Име на картичката</label><input class="pw-input" id="pw-cardname" placeholder="MARKO MARKOSKI" autocomplete="cc-name"></div>
+        <div class="pw-row"><label class="pw-label">Број на картичка</label><input class="pw-input" id="pw-cardnum" placeholder="4242 4242 4242 4242" autocomplete="cc-number" inputmode="numeric" maxlength="23"></div>
+        <div class="pw-row two">
+          <div><label class="pw-label">Истекува (ММ/ГГ)</label><input class="pw-input" id="pw-cardexp" placeholder="12/28" autocomplete="cc-exp" inputmode="numeric" maxlength="5"></div>
+          <div><label class="pw-label">CVC</label><input class="pw-input" id="pw-cardcvc" placeholder="123" autocomplete="cc-csc" inputmode="numeric" maxlength="4"></div>
+        </div>
+      </div>
+      <button class="pw-cta" id="pw-cta" onclick="submitPayment()"><span>🔓 Активирај Premium · 299 ден</span></button>
+      <div class="pw-secure">🔒 Безбедна трансакција · SSL криптирано · Demo simulation</div>
+      <div class="pw-status" id="pw-status"></div>
+    </div>`;
+  // Re-attach formatters (since we replaced the inputs)
+  const cn = document.getElementById('pw-cardnum');
+  if (cn) cn.addEventListener('input', e => { e.target.value = formatCardNumber(e.target.value); });
+  const ce = document.getElementById('pw-cardexp');
+  if (ce) ce.addEventListener('input', e => { e.target.value = formatExpiry(e.target.value); });
+  const cv = document.getElementById('pw-cardcvc');
+  if (cv) cv.addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); });
+}
+
+// ═══════════════════════════════════════════════════
+//  LOCATION CONFIG
+// ═══════════════════════════════════════════════════
+const LOC = {
+  vardar: {
+    label:'р. Вардар', type:'РЕКА · MK-VAR-001…007', color:'#ff4d6a',
+    center:[41.714,21.774], zoom:8,
+    stations:['vardar_gostivar','vardar_tetovo','vardar_skopje','vardar_veles','vardar_negotino','vardar_valandovo','vardar_gevgeli'],
+    main:'vardar_skopje',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Турбид. NTU'},{k:'temperature',l:'Темп. °C'},{k:'do2',l:'O₂ mg/L'}],
+    chlLabel:'Проток м³/s', chlBase:85, chlUnit:'m³/s', trendProp:'wqi',
+  },
+  crn_drim: {
+    label:'р. Црн Дрим', type:'РЕКА · MK-CDR-001 · ПРЕКУГРАНИЧНА', color:'#4fc3f7',
+    center:[41.450,20.555], zoom:10,
+    stations:['crn_drim'], main:'crn_drim',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Турбид. NTU'},{k:'temperature',l:'Темп. °C'},{k:'do2',l:'O₂ mg/L'}],
+    chlLabel:'Проток м³/s', chlBase:42, chlUnit:'m³/s', trendProp:'wqi',
+  },
+  bregalnica: {
+    label:'р. Брегалница', type:'РЕКА · MK-BRG-001', color:'#ff80ab',
+    center:[41.800,22.300], zoom:9,
+    stations:['bregalnica'], main:'bregalnica',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Турбид. NTU'},{k:'temperature',l:'Темп. °C'},{k:'do2',l:'O₂ mg/L'}],
+    chlLabel:'Проток м³/s', chlBase:28, chlUnit:'m³/s', trendProp:'wqi',
+  },
+  crna_reka: {
+    label:'р. Црна Река', type:'РЕКА · MK-CR-001', color:'#ef5350',
+    center:[41.150,21.700], zoom:9,
+    stations:['crna_reka'], main:'crna_reka',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Турбид. NTU'},{k:'temperature',l:'Темп. °C'},{k:'do2',l:'O₂ mg/L'}],
+    chlLabel:'Проток м³/s', chlBase:35, chlUnit:'m³/s', trendProp:'wqi',
+  },
+  pchinja: {
+    label:'р. Пчиња', type:'РЕКА · MK-PCH-001 · ПРЕКУГРАНИЧНА', color:'#26c6da',
+    center:[42.080,21.770], zoom:10,
+    stations:['pchinja'], main:'pchinja',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Турбид. NTU'},{k:'temperature',l:'Темп. °C'},{k:'do2',l:'O₂ mg/L'}],
+    chlLabel:'Проток м³/s', chlBase:18, chlUnit:'m³/s', trendProp:'wqi',
+  },
+  treska: {
+    label:'р. Треска', type:'РЕКА · MK-TRS-001', color:'#66bb6a',
+    center:[41.880,21.100], zoom:10,
+    stations:['treska'], main:'treska',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Турбид. NTU'},{k:'temperature',l:'Темп. °C'},{k:'do2',l:'O₂ mg/L'}],
+    chlLabel:'Проток м³/s', chlBase:22, chlUnit:'m³/s', trendProp:'wqi',
+  },
+  ohrid: {
+    label:'Охридско Езеро', type:'ЕЗЕРО · MK-OHR-001 · UNESCO', color:'#00d68f',
+    center:[41.071,20.767], zoom:11,
+    stations:['ohrid'], main:'ohrid',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:1.4, chlUnit:'μg/L', trendProp:'pH',
+  },
+  prespa: {
+    label:'Преспанско Езеро', type:'ЕЗЕРО · MK-PRE-001 · ТРЕКРАНИЧНА', color:'#00b4ff',
+    center:[40.930,21.000], zoom:11,
+    stations:['prespa'], main:'prespa',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:2.1, chlUnit:'μg/L', trendProp:'wqi',
+  },
+  dojran: {
+    label:'Дојранско Езеро', type:'ЕЗЕРО · MK-DOJ-001 · ПРЕКУГРАНИЧНО', color:'#7c5cff',
+    center:[41.183,22.740], zoom:12,
+    stations:['dojran'], main:'dojran',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:4.5, chlUnit:'μg/L', trendProp:'wqi',
+  },
+  tikvesh: {
+    label:'Тиквешко Езеро', type:'ВЕШТАЧКО ЕЗЕРО · MK-TIK-001', color:'#ff8c42',
+    center:[41.425,21.970], zoom:11,
+    stations:['tikvesh'], main:'tikvesh',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:2.6, chlUnit:'μg/L', trendProp:'wqi',
+  },
+  kozjak: {
+    label:'Езеро Козјак', type:'ВЕШТАЧКО ЕЗЕРО · MK-KOZ-001 · ПИЕЊА ВОДА', color:'#00e5c3',
+    center:[41.820,21.275], zoom:12,
+    stations:['kozjak'], main:'kozjak',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:1.7, chlUnit:'μg/L', trendProp:'wqi',
+  },
+  mavrovo: {
+    label:'Мавровско Езеро', type:'ВЕШТАЧКО ЕЗЕРО · MK-MAV-001 · НП Маврово', color:'#c79bff',
+    center:[41.680,20.750], zoom:12,
+    stations:['mavrovo'], main:'mavrovo',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:0.9, chlUnit:'μg/L', trendProp:'wqi',
+  },
+  debar: {
+    label:'Дебарско Езеро', type:'ВЕШТАЧКО ЕЗЕРО · MK-DEB-001 (Шпиље)', color:'#ffd23f',
+    center:[41.555,20.490], zoom:12,
+    stations:['debar'], main:'debar',
+    stats:[{k:'conductivity',l:'Провод. μS/cm'},{k:'turbidity',l:'Прозирн. NTU'},{k:'temperature',l:'Темп. °C'},{k:'water_level',l:'Ниво м н.в.'}],
+    chlLabel:'Chl-a μg/L (Sentinel-3)', chlBase:1.9, chlUnit:'μg/L', trendProp:'wqi',
+  },
+};
+
+const STATIONS_MAP = [
+  // ── ВАРДАР (од извор кон устие — точки на/при реката) ────────────────────
+  {id:'vardar_gostivar',  name:'Вардар — Гостивар',  lat:41.7972,lng:20.9067, loc:'vardar', sources:['egn','gal']},
+  {id:'vardar_tetovo',    name:'Вардар — Тетово',    lat:42.0095,lng:20.9714, loc:'vardar', sources:['egn','gal']},
+  {id:'vardar_skopje',    name:'Вардар — Скопје',    lat:41.9981,lng:21.4254, loc:'vardar', sources:['cop','gal','egn']},
+  {id:'vardar_veles',     name:'Вардар — Велес',     lat:41.7167,lng:21.7758, loc:'vardar', sources:['egn','gal']},
+  {id:'vardar_negotino',  name:'Вардар — Неготино',  lat:41.4900,lng:22.0900, loc:'vardar', sources:['egn','gal']},
+  {id:'vardar_valandovo', name:'Вардар — Валандово', lat:41.3104,lng:22.5611, loc:'vardar', sources:['egn','gal']},
+  {id:'vardar_gevgeli',   name:'Вардар — Гевгелија', lat:41.1390,lng:22.5022, loc:'vardar', sources:['egn','gal']},
+
+  // ── ЕЗЕРА (центри на самите езера) ──────────────────────────────────────
+  {id:'ohrid',   name:'Охридско Езеро',   lat:41.0710,lng:20.7670, loc:'ohrid',   sources:['cop','gal','egn']},
+  {id:'prespa',  name:'Преспанско Езеро', lat:40.9300,lng:21.0000, loc:'prespa',  sources:['cop','egn']},
+  {id:'dojran',  name:'Дојранско Езеро',  lat:41.1830,lng:22.7400, loc:'dojran',  sources:['cop','gal','egn']},
+  {id:'tikvesh', name:'Тиквешко Езеро',   lat:41.4250,lng:21.9700, loc:'tikvesh', sources:['cop','egn']},
+  {id:'kozjak',  name:'Езеро Козјак',     lat:41.8200,lng:21.2750, loc:'kozjak',  sources:['cop','egn']},
+  {id:'mavrovo', name:'Мавровско Езеро',  lat:41.6800,lng:20.7500, loc:'mavrovo', sources:['cop','gal']},
+  {id:'debar',   name:'Дебарско Езеро',   lat:41.5550,lng:20.4900, loc:'debar',   sources:['cop','egn']},
+
+  // ── РЕКИ (репрезентативни точки на самиот тек) ──────────────────────────
+  {id:'crn_drim',   name:'Црн Дрим — Глобочица',  lat:41.3450,lng:20.5900, loc:'crn_drim',   sources:['egn','gal']},
+  {id:'bregalnica', name:'Брегалница — Штип',     lat:41.7460,lng:22.1900, loc:'bregalnica', sources:['egn','gal']},
+  {id:'crna_reka',  name:'Црна Река — Скочивир',  lat:41.0800,lng:21.5400, loc:'crna_reka',  sources:['egn','gal']},
+  {id:'pchinja',    name:'Пчиња — Куманово',      lat:42.1350,lng:21.7650, loc:'pchinja',    sources:['egn','gal']},
+  {id:'treska',     name:'Треска — Матка',        lat:41.9550,lng:21.2900, loc:'treska',     sources:['egn','gal']},
+];
+
+// ═══════════════════════════════════════════════════
+//  MACEDONIA BORDER — hand-traced fallback (~100 vertices, ≈3km accuracy)
+//  Vertices follow real tri-points and watershed/lake borders.
+//  At runtime we attempt to fetch high-precision GeoJSON; this is the offline fallback.
+//  Order: clockwise from NW (Albania-Kosovo tri-point near Korab/Šar)
+// ═══════════════════════════════════════════════════
+const MK_BORDER_FALLBACK = [
+  // ── NW: Korab/Šar tri-point with Albania (south of Tetovo)
+  [42.160, 20.585], [42.175, 20.620], [42.205, 20.665], [42.245, 20.705],
+  [42.275, 20.770], [42.295, 20.840], [42.325, 20.910], [42.355, 20.985],
+  // ── N along Kosovo (Skopska Crna Gora north of Skopje)
+  [42.380, 21.060], [42.385, 21.130], [42.370, 21.205], [42.355, 21.270],
+  [42.345, 21.350], [42.345, 21.430], [42.330, 21.510], [42.315, 21.585],
+  [42.330, 21.660], [42.345, 21.745], [42.355, 21.825],
+  // ── NE: Serbia-Kosovo-MK tri-point near Tabanovce
+  [42.358, 21.890], [42.380, 21.960], [42.392, 22.040], [42.395, 22.120],
+  [42.378, 22.190], [42.355, 22.265], [42.335, 22.345], [42.328, 22.430],
+  [42.320, 22.490],
+  // ── E: Bulgaria tri-point at Deve Bair
+  [42.318, 22.519],
+  // ── E along Bulgaria (Kriva Palanka → Berovo → Pehčevo → Strumica)
+  [42.265, 22.500], [42.205, 22.510], [42.135, 22.530], [42.060, 22.555],
+  [41.985, 22.575], [41.905, 22.605], [41.825, 22.640], [41.750, 22.700],
+  [41.690, 22.770], [41.625, 22.840], [41.560, 22.905], [41.495, 22.955],
+  [41.430, 22.985], [41.380, 23.005],
+  // ── SE: Bulgaria-Greece-MK tri-point near Strumica
+  [41.345, 22.985],
+  // ── S along Greece (Lake Dojran → Vardar gorge → Pelagonija → Bitola)
+  [41.310, 22.940], [41.275, 22.875], [41.225, 22.795], [41.185, 22.755],
+  [41.155, 22.745], [41.140, 22.700], [41.135, 22.620], [41.125, 22.555],
+  [41.110, 22.495], [41.095, 22.420], [41.085, 22.330], [41.075, 22.220],
+  [41.060, 22.100], [41.040, 21.970], [41.015, 21.840], [40.985, 21.710],
+  [40.955, 21.585], [40.930, 21.470], [40.910, 21.380], [40.890, 21.290],
+  [40.875, 21.195], [40.870, 21.110], [40.860, 21.045],
+  // ── SW: Greece-Albania-MK tri-point at south end of Lake Prespa
+  [40.857, 21.040], [40.870, 20.995],
+  // ── W along Albania: Lake Prespa west shore → Galičica → Lake Ohrid (border in lake)
+  [40.910, 20.965], [40.945, 20.945], [40.985, 20.925], [41.020, 20.880],
+  [41.050, 20.825], [41.070, 20.760], [41.075, 20.695], [41.060, 20.660],
+  // Lake Ohrid: border runs N-S through the lake at ~20.66°
+  [41.020, 20.655], [41.080, 20.660], [41.135, 20.665], [41.180, 20.660],
+  [41.215, 20.620],
+  // ── W along Albania: Debar → Mavrovo → Šar
+  [41.255, 20.575], [41.310, 20.540], [41.365, 20.520], [41.420, 20.500],
+  [41.480, 20.485], [41.540, 20.485], [41.605, 20.495], [41.665, 20.510],
+  [41.725, 20.535], [41.785, 20.555], [41.845, 20.570], [41.905, 20.580],
+  [41.965, 20.580], [42.025, 20.580], [42.085, 20.580], [42.130, 20.585],
+  // Close back to NW Korab tri-point
+  [42.160, 20.585],
+];
+let MK_BORDER = MK_BORDER_FALLBACK;
+
+const DISASTER_STATIONS = [
+  {id:'d1',name:'Поплавна зона — Гевгелија',lat:41.143,lng:22.503,riskLevel:'warning',riskType:'поплава',detail:'Ризик при Q100>1200 m³/s. Galileo RTK мониторинг.'},
+  {id:'d2',name:'Поплавна зона — Скопје',   lat:41.998,lng:21.425,riskLevel:'watch',  riskType:'поплава',detail:'Ризик при врнежи>80mm/48h. Sentinel-1 SAR.'},
+  {id:'d3',name:'Суша — Централна МК',      lat:41.55, lng:21.9,  riskLevel:'warning',riskType:'суша',   detail:'PDSI: -3.2. Дефицит 32% под просек.'},
+  {id:'d4',name:'Свлечиште — Западна МК',   lat:41.6,  lng:20.85, riskLevel:'watch',  riskType:'свлечиште',detail:'InSAR: 8mm/год. EGNUS инклинометри.'},
+  {id:'d5',name:'Ерозија — Охрид',          lat:41.0,  lng:20.78, riskLevel:'watch',  riskType:'ерозија',detail:'0.6m/год. Galileo GNSS-R мерења.'},
+  {id:'d6',name:'Суша — Преспа',            lat:40.86, lng:21.05, riskLevel:'low',    riskType:'суша',   detail:'Пад 0.4m/год (5-год тренд).'},
+];
+
+// ═══════════════════════════════════════════════════
+//  BORDER RENDERING + HIGH-RES FETCH
+// ═══════════════════════════════════════════════════
+// Render a polygon (single ring [[lat,lng],...] or multi-ring [[[lat,lng]...]])
+// with two stroked layers — soft glow under, sharp red on top — for readability.
+function drawBorder(latlngs) {
+  if (borderLayer) {
+    try { map.removeLayer(borderLayer); } catch(e) {}
+  }
+  borderLayer = L.layerGroup([
+    L.polygon(latlngs, {
+      color:'#ff4d6a', weight:7, opacity:0.18, fill:false, lineCap:'round', lineJoin:'round', interactive:false,
+    }),
+    L.polygon(latlngs, {
+      color:'#ff4d6a', weight:2.5, opacity:0.95, fill:false, lineCap:'round', lineJoin:'round', interactive:false,
+    }),
+  ]);
+  if (borderVisible) borderLayer.addTo(map);
+}
+
+// Convert GeoJSON Polygon/MultiPolygon coords (lng,lat) → Leaflet ([lat,lng])
+function geoJsonToLatLngs(geom) {
+  if (!geom) return null;
+  const flip = ring => ring.map(p => [p[1], p[0]]);
+  if (geom.type === 'Polygon')      return geom.coordinates.map(flip);
+  if (geom.type === 'MultiPolygon') return geom.coordinates.map(poly => poly.map(flip));
+  return null;
+}
+
+// Try several public CDN sources for a real MK boundary GeoJSON, pick first success
+async function fetchHighResBorder() {
+  const sources = [
+    'https://inmagik.github.io/world-countries/countries/MKD.geojson',
+    'https://nominatim.openstreetmap.org/lookup?osm_ids=R53293&format=geojson&polygon_geojson=1&polygon_threshold=0.001',
+  ];
+  for (const url of sources) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4500);
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const feat = data.features?.[0] || data;
+      const latlngs = geoJsonToLatLngs(feat.geometry || feat);
+      if (latlngs && latlngs.length) {
+        MK_BORDER = latlngs;
+        drawBorder(latlngs);
+        console.info('[border] upgraded to high-res from', url);
+        return;
+      }
+    } catch (e) {
+      // try next source
+    }
+  }
+  console.info('[border] using embedded fallback (no high-res source available)');
+}
+
+// ═══════════════════════════════════════════════════
+//  MAP INIT
+// ═══════════════════════════════════════════════════
+function initMap() {
+  map = L.map('map', { center:[41.6,21.7], zoom:8, zoomControl:true, attributionControl:false });
+
+  // Satellite basemap (ESRI — no key needed)
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution:'', maxZoom:18,
+  }).addTo(map);
+
+  // City/road labels overlay
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png', {
+    attribution:'', subdomains:'abcd', maxZoom:18, opacity:0.9,
+  }).addTo(map);
+
+  // ── MACEDONIA BORDER — red outline ─────────────────────────────────
+  drawBorder(MK_BORDER_FALLBACK);
+
+  // Try to upgrade to high-precision GeoJSON (silent fallback if offline/blocked)
+  fetchHighResBorder();
+
+  // ── ВОДЕНА МРЕЖА — ЕЗЕРА И РЕКИ ──────────────────
+  // Helper: returns a lighter (or darker) hex color
+  function shadeColor(hex, percent) {
+    const num = parseInt(hex.slice(1), 16);
+    const r = (num >> 16) & 0xff, g = (num >> 8) & 0xff, b = num & 0xff;
+    const f = (c) => Math.max(0, Math.min(255, Math.round(c + (255 - c) * percent)));
+    return '#' + ((1 << 24) + (f(r) << 16) + (f(g) << 8) + f(b)).toString(16).slice(1);
+  }
+
+  // Storage of river layers per location key — used for highlight on selectLocation
+  window.riverLayers = window.riverLayers || {};
+
+  function drawRiver(key, color, latlngs, opts) {
+    opts = opts || {};
+    const lighter = shadeColor(color, 0.45);
+    // Layer 1: outer glow (very wide, very transparent — soft halo)
+    const glow = L.polyline(latlngs, {
+      color, weight: opts.glowWeight || 12, opacity: 0.13,
+      lineCap:'round', lineJoin:'round',
+      className:'river-glow', interactive:false,
+    }).addTo(map);
+    // Layer 2: shadow body (mid weight — adds depth)
+    const shadow = L.polyline(latlngs, {
+      color, weight: opts.shadowWeight || 5.5, opacity: 0.32,
+      lineCap:'round', lineJoin:'round', interactive:false,
+    }).addTo(map);
+    // Layer 3: main visible stroke (sharp, bright)
+    const main = L.polyline(latlngs, {
+      color: lighter, weight: opts.mainWeight || 2.6, opacity: 0.92,
+      lineCap:'round', lineJoin:'round',
+      className:'river-main', interactive:false,
+    }).addTo(map);
+    // Layer 4: animated flow indicator (white dashes moving along the river)
+    const flow = L.polyline(latlngs, {
+      color:'#ffffff', weight:1.3, opacity:0.55,
+      dashArray:'2,14', lineCap:'round', lineJoin:'round',
+      className: opts.slowFlow ? 'river-flow-slow' : 'river-flow',
+      interactive:false,
+    }).addTo(map);
+    window.riverLayers[key] = { glow, shadow, main, flow, color, lighter };
+  }
+
+  function drawTributary(latlngs, color, weight) {
+    const lighter = shadeColor(color || '#38c5ff', 0.4);
+    L.polyline(latlngs, { color, weight: (weight||1)+1.6, opacity:0.18, lineCap:'round', lineJoin:'round', interactive:false }).addTo(map);
+    L.polyline(latlngs, { color: lighter, weight: weight||1.2, opacity:0.55, lineCap:'round', interactive:false }).addTo(map);
+  }
+
+  // Highlight a river when its location is selected; dim the rest
+  window.highlightRiver = function(key) {
+    Object.entries(window.riverLayers).forEach(([k, layer]) => {
+      const isActive = k === key;
+      if (layer.main && layer.main._path) {
+        layer.main._path.setAttribute('stroke-width', isActive ? '3.4' : '2.6');
+        layer.main._path.setAttribute('opacity', isActive ? '1' : '0.7');
+      }
+      if (layer.glow && layer.glow._path) {
+        layer.glow._path.setAttribute('opacity', isActive ? '0.22' : '0.10');
+      }
+    });
+  };
+
+  // ── ВАРДАР RIVER — high-detail (75+ pts, ~1km accuracy) ──────────────
+  const vardarMain = [
+    [41.620,20.735],[41.660,20.745],[41.700,20.775],[41.740,20.820],
+    [41.780,20.845],[41.830,20.852],[41.880,20.857],[41.920,20.858],
+    [41.950,20.848],[41.975,20.846],[41.995,20.852],[42.008,20.878],
+    [42.014,20.910],[42.015,20.948],[42.010,20.988],[42.004,21.028],
+    [42.002,21.070],[42.002,21.110],[42.003,21.150],[42.003,21.195],
+    [42.001,21.238],[41.999,21.278],[41.999,21.318],[41.999,21.360],
+    [41.999,21.395],[41.998,21.422],[41.997,21.450],[41.992,21.475],
+    [41.985,21.500],[41.976,21.522],[41.965,21.545],[41.952,21.565],
+    [41.936,21.585],[41.918,21.603],[41.900,21.622],[41.882,21.645],
+    [41.862,21.668],[41.842,21.692],[41.820,21.710],[41.798,21.726],
+    [41.776,21.740],[41.754,21.752],[41.735,21.762],[41.718,21.773],
+    [41.705,21.785],[41.694,21.798],[41.680,21.815],[41.664,21.836],
+    [41.646,21.858],[41.626,21.880],[41.605,21.902],[41.582,21.928],
+    [41.558,21.955],[41.534,21.980],[41.512,22.005],[41.492,22.028],
+    [41.470,22.050],[41.448,22.072],[41.425,22.096],[41.403,22.122],
+    [41.380,22.152],[41.358,22.182],[41.336,22.216],[41.316,22.252],
+    [41.296,22.290],[41.274,22.330],[41.252,22.372],[41.230,22.412],
+    [41.208,22.450],[41.186,22.486],[41.164,22.516],[41.144,22.540],
+    [41.124,22.558],[41.105,22.572],[41.090,22.580],
+  ];
+  drawRiver('vardar', '#00b4ff', vardarMain, { glowWeight:14, shadowWeight:6, mainWeight:2.8 });
+
+  // Vardar tributaries (small streams flowing into the main river)
+  [
+    { c:[[41.870,21.060],[41.910,21.135],[41.942,21.210],[41.965,21.278],[41.982,21.345],[41.992,21.395]], w:1.1 },
+    { c:[[42.095,21.255],[42.060,21.292],[42.032,21.332],[42.010,21.368],[41.999,21.395]], w:0.9 },
+    { c:[[42.195,21.892],[42.130,21.818],[42.062,21.742],[42.002,21.672],[41.963,21.610],[41.940,21.565]], w:0.9 },
+    { c:[[41.688,21.988],[41.695,21.945],[41.705,21.905],[41.712,21.862],[41.718,21.820],[41.722,21.778]], w:0.9 },
+    { c:[[41.718,22.322],[41.672,22.240],[41.625,22.168],[41.578,22.102],[41.535,22.048],[41.500,22.005]], w:1.1 },
+    { c:[[41.020,21.350],[41.092,21.435],[41.165,21.512],[41.248,21.598],[41.338,21.702],[41.415,21.802],[41.470,21.895],[41.500,22.005]], w:1.0 },
+  ].forEach(t => drawTributary(t.c, '#38c5ff', t.w));
+
+  // ── ДРУГИ ГЛАВНИ РЕКИ — точна траса (~1km accuracy) ──────────────────
+  // Crn Drim: Lake Ohrid (Struga) → Globočica → Lake Debar → Albanian border
+  drawRiver('crn_drim', '#4fc3f7', [
+    [41.180,20.680],[41.200,20.665],[41.225,20.650],[41.250,20.635],
+    [41.280,20.620],[41.310,20.605],[41.340,20.595],[41.370,20.585],
+    [41.395,20.580],[41.420,20.570],[41.445,20.560],[41.470,20.555],
+    [41.495,20.540],[41.520,20.525],[41.545,20.515],[41.570,20.510],
+    [41.595,20.510],[41.625,20.510],[41.655,20.510],[41.685,20.515],
+  ]);
+
+  // Bregalnica: Maleshevo (Berovo) → Vinica → Kočani → Štip → joins Vardar near Gradsko
+  drawRiver('bregalnica', '#ff80ab', [
+    [41.715,22.870],[41.745,22.870],[41.785,22.840],[41.820,22.795],
+    [41.855,22.745],[41.880,22.690],[41.900,22.625],[41.912,22.560],
+    [41.918,22.495],[41.918,22.455],[41.918,22.412],[41.910,22.370],
+    [41.895,22.330],[41.875,22.290],[41.850,22.255],[41.820,22.225],
+    [41.790,22.215],[41.765,22.205],[41.745,22.195],[41.720,22.170],
+    [41.690,22.140],[41.655,22.105],[41.625,22.075],[41.600,22.045],
+    [41.580,22.015],[41.565,21.985],
+  ]);
+
+  // Crna Reka: Demir Hisar → Pelagonija → Tikveš Lake → joins Vardar near Stobi/Gradsko
+  drawRiver('crna_reka', '#ef5350', [
+    [41.220,21.205],[41.165,21.215],[41.110,21.230],[41.055,21.250],
+    [41.010,21.290],[40.985,21.345],[40.985,21.405],[41.015,21.460],
+    [41.060,21.515],[41.115,21.585],[41.170,21.645],[41.225,21.705],
+    [41.270,21.770],[41.310,21.835],[41.345,21.900],[41.375,21.955],
+    [41.398,22.005],[41.430,22.025],[41.465,22.040],[41.500,22.045],
+    [41.530,22.020],[41.555,21.995],
+  ]);
+
+  // Pčinja: Serbian border (NE) → Kumanovo region → joins Vardar at Katlanovo (E of Skopje)
+  drawRiver('pchinja', '#26c6da', [
+    [42.345,21.880],[42.310,21.870],[42.275,21.855],[42.240,21.830],
+    [42.205,21.810],[42.175,21.785],[42.145,21.770],[42.115,21.760],
+    [42.080,21.755],[42.045,21.745],[42.010,21.730],[41.975,21.715],
+    [41.940,21.700],[41.905,21.685],[41.875,21.675],[41.855,21.665],
+    [41.840,21.655],
+  ]);
+
+  // Treska: Šar/Mavrovo region → Kozjak Lake → Matka canyon → joins Vardar in Skopje
+  drawRiver('treska', '#66bb6a', [
+    [41.620,20.745],[41.650,20.815],[41.685,20.880],[41.720,20.945],
+    [41.755,21.010],[41.785,21.080],[41.808,21.155],[41.815,21.215],
+    [41.812,21.245],[41.820,21.290],[41.840,21.330],[41.870,21.355],
+    [41.905,21.370],[41.940,21.380],[41.965,21.390],[41.985,21.405],
+    [41.995,21.418],
+  ]);
+
+  // ── РЕКА ЛАБЕЛИ — permanent floating tags positioned on each river ─────
+  function addRiverLabel(latlng, text, opts) {
+    const css = (opts && opts.lake) ? 'river-label lake' : 'river-label';
+    const offset = (opts && opts.offset) || [0, 0];
+    L.marker(latlng, {
+      icon: L.divIcon({ className: css, html: text, iconSize: null, iconAnchor: offset }),
+      interactive: false, keyboard: false, zIndexOffset: -200,
+    }).addTo(map);
+  }
+  addRiverLabel([41.998, 21.150], 'Р. ВАРДАР');
+  addRiverLabel([41.420, 20.555], 'Р. ЦРН ДРИМ');
+  addRiverLabel([41.918, 22.480], 'Р. БРЕГАЛНИЦА');
+  addRiverLabel([41.115, 21.435], 'Р. ЦРНА РЕКА');
+  addRiverLabel([42.155, 21.815], 'Р. ПЧИЊА');
+  addRiverLabel([41.760, 21.020], 'Р. ТРЕСКА');
+
+  // ── ЛАЕНА (LAKE) GLOWS — soft glow circles under each lake marker ────
+  const LAKE_INFO = [
+    { id:'ohrid',   center:[41.071,20.767], r:11000, color:'#00d68f' },
+    { id:'prespa',  center:[40.930,21.000], r: 8500, color:'#00b4ff' },
+    { id:'dojran',  center:[41.183,22.740], r: 3200, color:'#7c5cff' },
+    { id:'tikvesh', center:[41.425,21.970], r: 4500, color:'#ff8c42' },
+    { id:'kozjak',  center:[41.820,21.275], r: 3800, color:'#00e5c3' },
+    { id:'mavrovo', center:[41.680,20.750], r: 3200, color:'#c79bff' },
+    { id:'debar',   center:[41.555,20.490], r: 2500, color:'#ffd23f' },
+  ];
+  LAKE_INFO.forEach(lake => {
+    L.circle(lake.center, {
+      radius: lake.r, color: lake.color, weight: 1.2,
+      opacity: 0.45, fillColor: lake.color, fillOpacity: 0.10,
+      className: 'lake-glow', interactive: false,
+    }).addTo(map);
+  });
+
+  // Lake labels
+  addRiverLabel([41.071, 20.767], '🏞 ОХРИД', {lake:true});
+  addRiverLabel([40.930, 21.000], '🏞 ПРЕСПА', {lake:true});
+  addRiverLabel([41.183, 22.740], '🏞 ДОЈРАН', {lake:true});
+  addRiverLabel([41.425, 21.970], '💧 ТИКВЕШ', {lake:true});
+  addRiverLabel([41.820, 21.275], '💧 КОЗЈАК', {lake:true});
+  addRiverLabel([41.680, 20.750], '💧 МАВРОВО', {lake:true});
+  addRiverLabel([41.555, 20.490], '💧 ДЕБАР', {lake:true});
+
+  map.on('mousemove', e => {
+    document.getElementById('coord-disp').textContent =
+      `${e.latlng.lat.toFixed(4)}° N · ${e.latlng.lng.toFixed(4)}° E`;
+  });
+
+  // Click on map to prefill report location
+  map.on('click', e => {
+    document.getElementById('rep-lat').value = e.latlng.lat.toFixed(5);
+    document.getElementById('rep-lng').value = e.latlng.lng.toFixed(5);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  SSE — REAL-TIME CONNECTION
+// ═══════════════════════════════════════════════════
+function connectSSE() {
+  if (sse) { sse.close(); }
+
+  sse = new EventSource(API.stream);
+
+  sse.onopen = () => {
+    setConnStatus(true);
+    notify('🟢 Поврзан', 'Real-time SSE стрим активен');
+  };
+
+  sse.onmessage = e => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'sensor_update') {
+        handleSensorUpdate(msg.payload);
+      } else if (msg.type === 'new_report') {
+        handleNewReport(msg.payload);
+      }
+    } catch(err) { console.warn('SSE parse error', err); }
+  };
+
+  sse.onerror = () => {
+    setConnStatus(false);
+    // Reconnect after 5s
+    setTimeout(connectSSE, 5000);
+  };
+}
+
+function setConnStatus(ok) {
+  const el = document.getElementById('conn-status');
+  const lbl = document.getElementById('conn-label');
+  el.className = 'conn-status ' + (ok ? 'connected' : 'disconnected');
+  lbl.textContent = ok ? 'Live · SSE' : 'Исклучен';
+}
+
+// ═══════════════════════════════════════════════════
+//  HANDLE SENSOR UPDATE
+// ═══════════════════════════════════════════════════
+function handleSensorUpdate(payload) {
+  sensorData = payload;
+
+  // Update timestamp
+  const now = new Date().toLocaleTimeString('mk-MK');
+  document.getElementById('last-update').textContent = `Ажурирано: ${now}`;
+
+  // Galileo metrics
+  const gal = payload._galileo || {};
+  document.getElementById('gnss-acc').textContent  = gal.accuracy_m  ? `${gal.accuracy_m}m`  : '—';
+  document.getElementById('gnss-sats').textContent = gal.satellites   || '—';
+  document.getElementById('gnss-hdop').textContent = gal.hdop         || '—';
+  document.getElementById('gnss-ure').textContent  = gal.ure_m ? `${gal.ure_m}m` : '—';
+
+  // Copernicus scene info
+  const cop = payload._copernicus || {};
+  if (cop.last_scene_date) {
+    document.getElementById('status-text').textContent =
+      `Live · S2: ${cop.last_scene_date} · CC: ${cop.cloud_cover_pct}%`;
+  }
+
+  // Re-render sidebar + markers
+  renderSidebar();
+  updateMarkers();
+  renderDetailPanel(selLoc);
+}
+
+// ═══════════════════════════════════════════════════
+//  MARKERS
+// ═══════════════════════════════════════════════════
+function updateMarkers() {
+  markers.forEach(m => map.removeLayer(m));
+  markers = [];
+
+  if (mode === 'pollution') {
+    const LAKE_LOCS = new Set(['ohrid','prespa','dojran','tikvesh','kozjak','mavrovo','debar']);
+    STATIONS_MAP.forEach(st => {
+      const d = sensorData[st.id] || {};
+      const wqi = d.wqi || 50;
+      const locked = isStationLocked(st.id);
+      const color = locked ? '#5a6478'
+                  : wqi<30?'#00d68f':wqi<55?'#f0a500':'#ff4d6a';
+      const r = LAKE_LOCS.has(st.loc) ? 18 : 13;
+      const lockBadge = locked
+        ? `<circle cx="${r*2+1}" cy="${r-3}" r="6.5" fill="#1a1100" stroke="#ffc83d" stroke-width="1.2"/>
+           <text x="${r*2+1}" y="${r}" text-anchor="middle" fill="#ffc83d" font-size="8" font-family="Outfit" font-weight="700">🔒</text>` : '';
+      const innerContent = locked
+        ? `<text x="${r+4}" y="${r+8}" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11" font-family="Outfit" font-weight="600">🔒</text>`
+        : `<text x="${r+4}" y="${r+9}" text-anchor="middle" fill="white" font-size="10" font-family="JetBrains Mono" font-weight="600">${Math.round(wqi)}</text>`;
+      const icon = L.divIcon({
+        className: locked ? 'locked-marker' : '',
+        iconSize:[r*2+8,r*2+8], iconAnchor:[r+4,r+4],
+        html:`<svg width="${r*2+8}" height="${r*2+8}" viewBox="0 0 ${r*2+8} ${r*2+8}" style="overflow:visible">
+          <circle cx="${r+4}" cy="${r+4}" r="${r+3}" fill="${color}" opacity="${locked?.10:.12}"/>
+          <circle cx="${r+4}" cy="${r+4}" r="${r}" fill="${color}" opacity="${locked?.55:.88}"
+                  stroke="${locked?'#ffc83d':'rgba(255,255,255,.25)'}" stroke-width="${locked?1.2:1}" stroke-dasharray="${locked?'2,2':'0'}"/>
+          ${innerContent}
+        </svg>`,
+      });
+      const m = L.marker([st.lat, st.lng], {icon, zIndexOffset: locked ? -100 : 0});
+      if (locked) {
+        // Locked stations: clicking opens the paywall instead of a popup
+        m.on('click', () => openPaywall('station', st.id));
+        m.bindTooltip(`🔒 ${st.name} · Premium`, {direction:'top', offset:[0,-r-2], className:'locked-tt'});
+      } else {
+        m.bindPopup(buildPopup(st, d), {maxWidth:250});
+      }
+      m.addTo(map);
+      m._aquaLoc = st.loc;
+      m._stationId = st.id;
+      markers.push(m);
+    });
+  } else if (mode === 'disaster') {
+    DISASTER_STATIONS.forEach(st => {
+      const color = st.riskLevel==='warning'?'#ff4d6a':st.riskLevel==='watch'?'#f0a500':'#00d68f';
+      const icon = L.divIcon({
+        className:'', iconSize:[32,30], iconAnchor:[16,28],
+        html:`<svg width="32" height="30" viewBox="0 0 32 30">
+          <polygon points="16,3 30,27 2,27" fill="${color}" opacity=".85"/>
+          <text x="16" y="23" text-anchor="middle" fill="white" font-size="13" font-family="JetBrains Mono" font-weight="700">!</text>
+        </svg>`,
+      });
+      const m = L.marker([st.lat, st.lng], {icon})
+        .addTo(map)
+        .bindPopup(`<div class="pu"><div class="pu-title">${st.name}</div><div class="pu-sub">${st.riskType.toUpperCase()}</div><p style="font-size:11px;color:#6b8aad;line-height:1.5">${st.detail}</p></div>`, {maxWidth:240});
+      markers.push(m);
+    });
+  } else if (mode === 'access') {
+    ACCESS_ZONES.forEach(z => {
+      const wai = z.wai;
+      const color = wai>=70?'#00d68f':wai>=40?'#f0a500':'#ff4d6a';
+      const r = 20 + Math.round((100-wai)/100*10);
+      const icon = L.divIcon({
+        className:'', iconSize:[r*2+10,r*2+10], iconAnchor:[r+5,r+5],
+        html:`<svg width="${r*2+10}" height="${r*2+10}" viewBox="0 0 ${r*2+10} ${r*2+10}">
+          <circle cx="${r+5}" cy="${r+5}" r="${r+4}" fill="${color}" opacity=".10"/>
+          <circle cx="${r+5}" cy="${r+5}" r="${r}" fill="${color}" opacity=".78"/>
+          <text x="${r+5}" y="${r+4}" text-anchor="middle" fill="white" font-size="9" font-family="JetBrains Mono" font-weight="600">${wai}</text>
+          <text x="${r+5}" y="${r+13}" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="7" font-family="JetBrains Mono">WAI</text>
+        </svg>`,
+      });
+      const pipe_age_color = z.pipe_age_yr>35?'#ff4d6a':z.pipe_age_yr>20?'#f0a500':'#00d68f';
+      const m = L.marker([z.lat, z.lng], {icon}).addTo(map)
+        .bindPopup(`<div class="pu">
+          <div class="pu-title">${z.name}</div>
+          <div class="pu-sub">${z.region} · WAI: ${wai}/100</div>
+          <div class="pu-grid">
+            <div class="pu-m"><span class="pv" style="color:${color}">${wai}</span><span class="pl">WAI индекс</span></div>
+            <div class="pu-m"><span class="pv">${z.coverage_pct}%</span><span class="pl">Покриеност</span></div>
+            <div class="pu-m"><span class="pv" style="color:${pipe_age_color}">${z.pipe_age_yr}г</span><span class="pl">Возраст цевки</span></div>
+            <div class="pu-m"><span class="pv">${z.loss_pct}%</span><span class="pl">Загуба вода</span></div>
+          </div>
+          <p style="font-size:10px;color:#6b8aad;margin-top:6px;line-height:1.5">${z.note}</p>
+          <button onclick="openSolutions('${z.id}')" style="margin-top:8px;width:100%;padding:7px;background:rgba(0,229,195,.08);border:1px solid rgba(0,229,195,.3);border-radius:6px;color:#00e5c3;font-size:11px;font-family:Outfit,sans-serif;cursor:pointer;font-weight:600">💡 Погледни решенија</button>
+        </div>`, {maxWidth:265});
+      m._aquaLoc = z.id;
+      markers.push(m);
+    });
+  }
+}
+
+function buildPopup(st, d) {
+  const wqi = d.wqi?.toFixed(1) || '—';
+  const color = (!d.wqi||d.wqi<30)?'#00d68f':d.wqi<55?'#f0a500':'#ff4d6a';
+  const srcs = st.sources.map(s=>`<span class="dst ${s}">${s.toUpperCase()}</span>`).join('');
+  return `<div class="pu">
+    <div class="pu-title">${st.name}</div>
+    <div class="pu-sub">${new Date().toLocaleString('mk-MK')}</div>
+    <div class="pu-grid">
+      <div class="pu-m"><span class="pv" style="color:${color}">${wqi}</span><span class="pl">WQI</span></div>
+      <div class="pu-m"><span class="pv">${d.pH?.toFixed(2)||'—'}</span><span class="pl">pH</span></div>
+      <div class="pu-m"><span class="pv">${d.do2?.toFixed(1)||'—'}</span><span class="pl">O₂ mg/L</span></div>
+      <div class="pu-m"><span class="pv">${d.temperature?.toFixed(1)||'—'}°</span><span class="pl">Температура</span></div>
+    </div>
+    <div class="dst-tags">${srcs}</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+//  SIDEBAR RENDER
+// ═══════════════════════════════════════════════════
+function renderSidebar() {
+  const container = document.getElementById('metrics-list');
+  if (mode === 'pollution') {
+    container.innerHTML = '';
+    STATIONS_MAP.forEach((st, i) => {
+      const d = sensorData[st.id] || {};
+      const wqi = d.wqi || 0;
+      const locked = isStationLocked(st.id);
+      const [bclass, blabel] = wqi<30?['bg','Добра']:wqi<55?['bm','Умерена']:['bb','Лоша'];
+      const color = locked ? '#5a6478' : (wqi<30?'#00d68f':wqi<55?'#f0a500':'#ff4d6a');
+      const srcs = st.sources.map(s=>`<span class="dst ${s}">${s.toUpperCase()}</span>`).join('');
+      const div = document.createElement('div');
+      div.className = 'mc fade-in' + (st.loc===selLoc && !locked ?' sel':'') + (locked?' locked':'');
+      div.style.cssText=`--accent:${color};animation-delay:${i*.04}s`;
+      div.dataset.stationId = st.id;
+      if (locked) {
+        div.innerHTML=`
+          <div class="mc-head">
+            <div><div class="mc-name">${st.name}</div><div class="mc-loc">${st.lat.toFixed(3)}°N ${st.lng.toFixed(3)}°E</div></div>
+            <span class="mbadge mp">🔒 Premium</span>
+          </div>
+          <div class="mc-locked-msg">Достапно со Premium план · отклучи 7+ локации и индустриски загадувачи</div>
+          <div class="dst-tags">${srcs}</div>`;
+        div.onclick = () => openPaywall('station', st.id);
+      } else {
+        div.innerHTML=`
+          <div class="mc-head">
+            <div><div class="mc-name">${st.name}</div><div class="mc-loc">${st.lat.toFixed(3)}°N ${st.lng.toFixed(3)}°E</div></div>
+            <span class="mbadge ${bclass}">${blabel}</span>
+          </div>
+          <div class="mc-vals">
+            <div class="mv"><span class="v" style="color:${color}">${wqi.toFixed(1)}</span><span class="u">WQI</span></div>
+            <div class="mv"><span class="v">${d.pH?.toFixed(2)||'—'}</span><span class="u">pH</span></div>
+            <div class="mv"><span class="v">${d.do2?.toFixed(1)||'—'}</span><span class="u">O₂ mg/L</span></div>
+            <div class="mv"><span class="v">${d.turbidity?.toFixed(1)||'—'}</span><span class="u">NTU</span></div>
+            <div class="mv"><span class="v">${d.conductivity?.toFixed(0)||'—'}</span><span class="u">μS/cm</span></div>
+            <div class="mv"><span class="v">${d.temperature?.toFixed(1)||'—'}°</span><span class="u">°C</span></div>
+          </div>
+          <div class="dst-tags">${srcs}</div>`;
+        div.onclick = () => {
+          selectLocation(st.loc);
+          map.flyTo([st.lat,st.lng], 11, {duration:1});
+          highlightRiver(st.loc);
+        };
+      }
+      container.appendChild(div);
+    });
+  } else {
+    container.innerHTML = '';
+    DISASTER_STATIONS.forEach((st,i) => {
+      const [bc,bl] = st.riskLevel==='warning'?['bb','Висок']:st.riskLevel==='watch'?['bm','Среден']:['bg','Низок'];
+      const color = st.riskLevel==='warning'?'#ff4d6a':st.riskLevel==='watch'?'#f0a500':'#00d68f';
+      const div = document.createElement('div');
+      div.className='mc fade-in';
+      div.style.cssText=`--accent:${color};animation-delay:${i*.04}s`;
+      div.innerHTML=`
+        <div class="mc-head">
+          <div><div class="mc-name">${st.name}</div><div class="mc-loc">${st.riskType.toUpperCase()}</div></div>
+          <span class="mbadge ${bc}">${bl}</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.4;margin-top:5px">${st.detail}</div>
+        <div class="dst-tags" style="margin-top:6px"><span class="dst cop">COP</span><span class="dst gal">GAL</span></div>`;
+      div.onclick = () => map.flyTo([st.lat,st.lng], 10, {duration:1});
+      container.appendChild(div);
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  DETAIL PANEL
+// ═══════════════════════════════════════════════════
+function renderDetailPanel(locKey) {
+  const cfg = LOC[locKey];
+  const d   = sensorData[cfg.main] || {};
+  const wqi = d.wqi || 0;
+  const color = cfg.color;
+
+  document.getElementById('dp-name').textContent = cfg.label;
+  document.getElementById('dp-type').textContent = cfg.type;
+
+  const wqiEl = document.getElementById('dp-wqi');
+  wqiEl.textContent = wqi.toFixed(1);
+  wqiEl.style.color = color;
+
+  const badgeTxt = wqi<30?'Добра':wqi<55?'Умерена':'Лоша';
+  const badgeCls = wqi<30?'bg':wqi<55?'bm':'bb';
+  const mainSt   = STATIONS_MAP.find(s => s.id === cfg.main);
+  const srcPills = (mainSt?.sources || ['cop','egn'])
+    .map(s => `<span class="dp-pill dst ${s}">${s.toUpperCase()}</span>`).join('');
+  document.getElementById('dp-pills').innerHTML = `
+    <span class="dp-pill ${badgeCls}" style="border-color:${color}44;color:${color};background:${color}15">${badgeTxt} квалитет</span>
+    ${srcPills}
+  `;
+
+  document.getElementById('dp-ph-v').textContent = `pH ${d.pH?.toFixed(2)||'—'}`;
+  document.getElementById('dp-ph-v').style.color = color;
+
+  // Stats grid
+  document.getElementById('dp-stats').innerHTML = cfg.stats.map(s => `
+    <div class="dp-stat">
+      <span class="sv" style="color:${color}">${d[s.k]!=null?parseFloat(d[s.k]).toFixed(2):'—'}</span>
+      <span class="sl">${s.l}</span>
+    </div>`).join('');
+
+  // Trend chart — use history if available
+  const hist = sensorData._history?.[cfg.main];
+  let trendData;
+  if (hist && hist.length >= 3) {
+    trendData = hist.map(h => ({
+      t: new Date(h.timestamp).toLocaleDateString('mk-MK',{day:'2-digit',month:'2-digit'}),
+      v: h[cfg.trendProp] ?? h.wqi,
+    }));
+  } else {
+    const base = d[cfg.trendProp] || d.wqi || 50;
+    trendData = Array.from({length:14},(_,i) => ({
+      t: new Date(Date.now()-(13-i)*86400000).toLocaleDateString('mk-MK',{day:'2-digit',month:'2-digit'}),
+      v: parseFloat((base*(1+Math.sin(i*.7)*.03+(Math.random()-.5)*.06)).toFixed(2)),
+    }));
+  }
+  const latest = trendData[trendData.length-1]?.v;
+  document.getElementById('dp-trend-v').textContent = `${latest} ${cfg.trendProp==='pH'?'':'WQI'}`;
+  document.getElementById('dp-trend-v').style.color = color;
+
+  if (charts['dp-trend']) charts['dp-trend'].destroy();
+  const c1 = document.getElementById('dp-trend')?.getContext('2d');
+  if (c1) charts['dp-trend'] = new Chart(c1, {
+    type:'line',
+    data:{ labels:trendData.map(d=>d.t), datasets:[{data:trendData.map(d=>d.v),borderColor:color,backgroundColor:color+'18',borderWidth:1.5,pointRadius:0,fill:true,tension:.4}] },
+    options:{...CHART_OPTS},
+  });
+
+  // Chl-a / flow bar chart
+  const chlBase = d.chl_a || cfg.chlBase;
+  const chlData = Array.from({length:7},(_,i) => ({
+    t: new Date(Date.now()-(6-i)*86400000).toLocaleDateString('mk-MK',{day:'2-digit',month:'2-digit'}),
+    v: parseFloat((chlBase*(1+(Math.random()-.5)*.15)).toFixed(2)),
+  }));
+  const chlLatest = chlData[chlData.length-1]?.v;
+  document.getElementById('dp-chl-v').textContent = `${chlLatest} ${cfg.chlUnit}`;
+  document.getElementById('dp-chl-v').style.color = color;
+
+  if (charts['dp-chl']) charts['dp-chl'].destroy();
+  const c2 = document.getElementById('dp-chl')?.getContext('2d');
+  if (c2) charts['dp-chl'] = new Chart(c2, {
+    type:'bar',
+    data:{ labels:chlData.map(d=>d.t), datasets:[{data:chlData.map(d=>d.v),backgroundColor:color+'55',borderColor:color,borderWidth:1,borderRadius:3}] },
+    options:{...CHART_OPTS},
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  LOCATION SELECT
+// ═══════════════════════════════════════════════════
+function selectLocation(locKey) {
+  if (!LOC[locKey]) return;
+  // Premium gate — locked locations open the paywall instead of switching
+  if (isLocationLocked(locKey)) { openPaywall('location', locKey); return; }
+  selLoc = locKey;
+  Object.keys(LOC).forEach(k =>
+    document.getElementById(`loc-${k}`)?.classList.toggle('active', k===locKey));
+  const cfg = LOC[locKey];
+  map.flyTo(cfg.center, cfg.zoom, {duration:1.2});
+
+  // Highlight sidebar cards
+  document.querySelectorAll('.mc').forEach(el => {
+    const st = STATIONS_MAP.find(s=>s.id===el.dataset.stationId);
+    el.classList.toggle('sel', st?.loc===locKey);
+  });
+
+  // Brighten the selected river / dim others
+  if (typeof highlightRiver === 'function') highlightRiver(locKey);
+
+  renderDetailPanel(locKey);
+}
+
+// ═══════════════════════════════════════════════════
+//  REPORTS
+// ═══════════════════════════════════════════════════
+let repNotified = new Set();
+
+function handleNewReport(report) {
+  if (repNotified.has(report.id)) return;
+  repNotified.add(report.id);
+  allReports.unshift(report);
+  renderReportsFeed();
+  addReportMarker(report);
+  updateRepCount();
+  const isAcc = report.report_type === 'accident';
+  const sevTxt = report.severity === 'high' ? '🔴 Висока' : report.severity === 'low' ? '🟢 Ниска' : '🟡 Средна';
+  notify(isAcc ? '⚠ Нова несреќа' : '⚠ Нова пријава за загадување',
+         `${report.location} — ${sevTxt} сериозност`);
+}
+
+function renderReportsFeed() {
+  const feed = document.getElementById('reports-feed');
+  if (!allReports.length) {
+    feed.innerHTML = '<div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Нема пријави</div>';
+    return;
+  }
+  feed.innerHTML = allReports.slice(0,30).map(r => {
+    const sevColor = r.severity==='high'?'#ff4d6a':r.severity==='low'?'#00d68f':'#f0a500';
+    const sevCls = r.severity==='high'?'sev-high':r.severity==='low'?'sev-low':'sev-med';
+    const sevTxt = r.severity==='high'?'Висока':r.severity==='low'?'Ниска':'Средна';
+    const isAcc = r.report_type === 'accident';
+    const typeCls = isAcc ? 'acc' : 'poll';
+    const typeTxt = isAcc ? '⚠ Несреќа' : '💧 Загадување';
+    const ago = timeAgo(r.created_at);
+    const imgHtml = r.image_b64 ? `<img class="rep-img" src="${r.image_b64}" onclick="openLightbox('${r.image_b64.replace(/'/g,"\\'")}')">` : '';
+    return `<div class="rep-card" style="--sev-color:${sevColor}">
+      <div class="rep-head">
+        <div class="rep-loc">${r.location}</div>
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+          <span class="rep-type ${typeCls}">${typeTxt}</span>
+          <span class="rep-sev ${sevCls}">${sevTxt}</span>
+        </div>
+      </div>
+      <div class="rep-desc">${r.description}</div>
+      ${imgHtml}
+      <div class="rep-src">${ago} · ${r.source==='community'?'Граѓанска пријава':'Систем'}</div>
+    </div>`;
+  }).join('');
+}
+
+function addReportMarker(report) {
+  if (!report.lat || !report.lng) return;
+  const isAccident = report.report_type === 'accident';
+  const sevColor = report.severity==='high'?'#ff4d6a':report.severity==='low'?'#00d68f':'#f0a500';
+
+  // Different shapes for accident (triangle) vs pollution (drop/circle)
+  let html;
+  if (isAccident) {
+    html = `<svg width="26" height="26" viewBox="0 0 26 26">
+      <polygon points="13,2 24,23 2,23" fill="${sevColor}" opacity=".88" stroke="white" stroke-width="1.5"/>
+      <text x="13" y="20" text-anchor="middle" fill="white" font-size="13" font-family="JetBrains Mono" font-weight="700">!</text>
+    </svg>`;
+  } else {
+    html = `<svg width="22" height="22" viewBox="0 0 22 22">
+      <circle cx="11" cy="11" r="9" fill="${sevColor}" opacity=".85" stroke="white" stroke-width="1.5"/>
+      <text x="11" y="15" text-anchor="middle" fill="white" font-size="11">!</text>
+    </svg>`;
+  }
+  const sz = isAccident ? 26 : 22;
+  const icon = L.divIcon({
+    className:'', iconSize:[sz,sz], iconAnchor:[sz/2,sz/2],
+    html,
+  });
+  const typeLbl = isAccident ? '⚠ Несреќа' : '💧 Загадување';
+  const m = L.marker([report.lat, report.lng], {icon})
+    .bindPopup(`<div class="pu">
+      <div class="pu-title">${typeLbl}</div>
+      <div class="pu-sub">${report.location} · ${timeAgo(report.created_at)}</div>
+      <p style="font-size:11px;color:#6b8aad;line-height:1.5;margin-bottom:8px">${report.description}</p>
+      ${report.image_b64?`<img src="${report.image_b64}" style="width:100%;border-radius:6px;max-height:80px;object-fit:cover">`:''}</div>`);
+  // Stash type so applyReportFilter can read it
+  m._aquaType = report.report_type || 'pollution';
+  reportMarkers.push(m);
+  applyReportFilter();   // adds/removes based on current mode + reportsVisible
+}
+
+// Show only the report markers that match the current view mode (pollution / disaster)
+function applyReportFilter() {
+  reportMarkers.forEach(m => {
+    const matchesMode =
+      (mode === 'pollution' && m._aquaType === 'pollution') ||
+      (mode === 'disaster'  && m._aquaType === 'accident');
+    const shouldShow = reportsVisible && matchesMode;
+    if (shouldShow) {
+      if (!map.hasLayer(m)) m.addTo(map);
+    } else {
+      if (map.hasLayer(m)) map.removeLayer(m);
+    }
+  });
+}
+
+function updateRepCount() {
+  document.getElementById('rep-count-badge').textContent = allReports.length;
+}
+
+function timeAgo(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff/60000);
+  if (min < 1) return 'Пред малку';
+  if (min < 60) return `Пред ${min} мин`;
+  const h = Math.floor(min/60);
+  if (h < 24) return `Пред ${h}ч`;
+  return new Date(iso).toLocaleDateString('mk-MK');
+}
+
+// ═══════════════════════════════════════════════════
+//  LAYER TOGGLES
+// ═══════════════════════════════════════════════════
+function toggleLayer(layer) {
+  // Premium gate — locked map layers open the paywall instead of toggling
+  if (isLayerLocked(layer)) { openPaywall('layer', layer); return; }
+  const btn = document.getElementById(`ctrl-${layer}`);
+  if (!btn) return;
+  if (layer==='wqi') {
+    wqiVisible = !wqiVisible;
+    btn.classList.toggle('active', wqiVisible);
+    markers.forEach(m => wqiVisible ? map.addLayer(m) : map.removeLayer(m));
+  } else if (layer==='border') {
+    borderVisible = !borderVisible;
+    btn.classList.toggle('active', borderVisible);
+    if (borderLayer) {
+      borderVisible ? borderLayer.addTo(map) : map.removeLayer(borderLayer);
+    }
+  } else if (layer==='reports') {
+    reportsVisible = !reportsVisible;
+    btn.classList.toggle('active', reportsVisible);
+    applyReportFilter();
+  } else if (layer==='factories') {
+    factoriesVisible = !factoriesVisible;
+    btn.classList.toggle('active', factoriesVisible);
+    applyFactoryMarkerFilter();
+    if (factoriesVisible) showTab('factories');
+  }
+}
+
+function renderLegend() {
+  const items = document.getElementById('leg-items');
+  const title = document.getElementById('leg-title');
+  if (mode==='pollution') {
+    title.textContent='Квалитет на вода (WQI)';
+    items.innerHTML=`
+      <div class="leg-row"><div class="leg-dot" style="background:#00d68f"></div>Добра (< 30)</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#f0a500"></div>Умерена (30–55)</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#ff4d6a"></div>Лоша (> 55)</div>
+      <div class="leg-row"><div style="width:16px;height:2px;background:#38c5ff;border-radius:1px"></div>р. Вардар</div>
+      <div style="margin-top:6px;padding-top:5px;border-top:1px solid var(--border);font-size:9px;color:var(--dim);font-family:var(--mono);margin-bottom:4px">ИЗВОРИ НА ЗАГАДУВАЊЕ</div>
+      <div class="leg-row"><svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1 13,4 13,10 7,13 1,10 1,4" fill="#6b8aad" opacity=".85"/></svg>🏭 Фабрика (шестоаголник)</div>
+      <div class="leg-row"><svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1 13,7 7,13 1,7" fill="#6b8aad" opacity=".85"/></svg>⛏️ Рудник (ромб)</div>
+      <div class="leg-row"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" rx="2" fill="#6b8aad" opacity=".85"/></svg>🗑️ Депонија (квадрат)</div>
+      <div class="leg-row"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#00b4ff" opacity=".85"/></svg>💧 Пријава за загадување</div>`;
+  } else if (mode==='disaster') {
+    title.textContent='Природни незгоди';
+    items.innerHTML=`
+      <div class="leg-row"><span class="leg-tri" style="color:#ff4d6a"></span>Висок ризик</div>
+      <div class="leg-row"><span class="leg-tri" style="color:#f0a500"></span>Среден ризик</div>
+      <div class="leg-row"><span class="leg-tri" style="color:#00d68f"></span>Низок ризик</div>
+      <div style="margin-top:6px;padding-top:5px;border-top:1px solid var(--border);font-size:9px;color:var(--dim);font-family:var(--mono);margin-bottom:4px">ГРАЃАНСКИ ПРИЈАВИ</div>
+      <div class="leg-row"><svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,2 12,12 2,12" fill="#ff4d6a" opacity=".85"/></svg>⚠ Пријавена несреќа</div>`;
+  } else {
+    title.textContent='Пристапност до вода (WAI)';
+    items.innerHTML=`
+      <div class="leg-row"><div class="leg-dot" style="background:#00d68f"></div>Добра пристапност (> 70)</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#f0a500"></div>Умерена пристапност (40–70)</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#ff4d6a"></div>Лоша пристапност (< 40)</div>
+      <div style="margin-top:5px;padding-top:5px;border-top:1px solid var(--border);font-size:9px;color:var(--dim);font-family:var(--mono);margin-bottom:3px">КОМПОНЕНТИ</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#00b4ff;width:7px;height:7px"></div>% домаќинства со водовод</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#b464ff;width:7px;height:7px"></div>Инфраструктурна старост</div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  REPORT MODAL
+// ═══════════════════════════════════════════════════
+function openReport() {
+  // Pre-select type based on current view mode (pollution view → pollution report)
+  setReportType(mode === 'disaster' ? 'accident' : 'pollution');
+  document.getElementById('report-overlay').classList.add('open');
+}
+function closeReport() {
+  document.getElementById('report-overlay').classList.remove('open');
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('report-overlay')) closeReport();
+}
+
+function setReportType(t) {
+  repType = t;
+  const pollBtn = document.getElementById('type-btn-poll');
+  const accBtn  = document.getElementById('type-btn-acc');
+  pollBtn.classList.toggle('active', t === 'pollution');
+  accBtn.classList.toggle('active',  t === 'accident');
+
+  // Dynamic title / subtitle / description label / placeholder
+  const title = document.getElementById('rm-title');
+  const sub   = document.getElementById('rm-sub');
+  const lbl   = document.getElementById('rm-desc-label');
+  const ta    = document.getElementById('rep-desc');
+  if (t === 'accident') {
+    title.textContent = '⚠ Пријави несреќа';
+    sub.textContent   = 'Пријави поплава, излевање, акцидент или друга вонредна ситуација';
+    lbl.textContent   = 'Опис на несреќата';
+    ta.placeholder    = 'Опишете ја ситуацијата: тип на инцидент, време, последици, луѓе/имот во опасност...';
+  } else {
+    title.textContent = '⚠ Пријави загадување';
+    sub.textContent   = 'Помогни во следењето — пријави забележано загадување на водата';
+    lbl.textContent   = 'Опис на загадувањето';
+    ta.placeholder    = 'Опишете ја ситуацијата: боја на вода, мирис, пена, мртви риби, индустриски испуштања...';
+  }
+}
+
+function setSev(level, btn) {
+  repSeverity = level;
+  document.querySelectorAll('.sev-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+let repSeverity = 'medium';
+
+function getGPS() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('rep-lat').value = pos.coords.latitude.toFixed(5);
+    document.getElementById('rep-lng').value = pos.coords.longitude.toFixed(5);
+  });
+}
+
+function handleImgSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    imgBase64 = ev.target.result;
+    document.getElementById('img-thumb').src = imgBase64;
+    document.getElementById('img-preview').style.display = 'block';
+    document.getElementById('img-drop').textContent = '✓ ' + file.name;
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('img-drop').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    const input = document.getElementById('img-input');
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    handleImgSelect({target:{files:[file]}});
+  }
+}
+
+document.getElementById('rep-loc').addEventListener('change', function() {
+  document.getElementById('custom-loc-field').style.display =
+    this.value === 'Друга локација' ? 'block' : 'none';
+});
+
+async function submitReport() {
+  const locSel  = document.getElementById('rep-loc').value;
+  const locCustom = document.getElementById('rep-custom-loc').value;
+  const location = locSel === 'Друга локација' ? (locCustom || 'Непозната') : locSel;
+  const desc    = document.getElementById('rep-desc').value.trim();
+  const lat     = document.getElementById('rep-lat').value;
+  const lng     = document.getElementById('rep-lng').value;
+
+  if (!desc) {
+    document.getElementById('rep-status').textContent = '⚠ Внесете опис на загадувањето';
+    return;
+  }
+
+  const btn = document.getElementById('rep-submit');
+  btn.disabled = true;
+  btn.textContent = 'Се испраќа...';
+  document.getElementById('rep-status').textContent = '';
+
+  const payload = {
+    location, description: desc, severity: repSeverity,
+    report_type: repType,
+    lat: lat || null, lng: lng || null,
+    image_b64: imgBase64 || null,
+  };
+
+  try {
+    const res = await fetch(API.reports, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (data.success) {
+      btn.textContent = '✓ Испратено!';
+      document.getElementById('rep-status').textContent = `ID: ${data.id.slice(0,8)}`;
+      setTimeout(() => {
+        closeReport();
+        btn.disabled=false; btn.textContent='Испрати пријава';
+        // Reset form
+        document.getElementById('rep-desc').value='';
+        imgBase64=null;
+        document.getElementById('img-preview').style.display='none';
+        document.getElementById('img-drop').textContent='📷 Кликни или влечи слика тука';
+        // Switch view mode to match the report we just submitted, so user sees the marker
+        if (repType === 'accident' && mode !== 'disaster') setMode('disaster');
+        else if (repType === 'pollution' && mode !== 'pollution') setMode('pollution');
+        showTab('reports');
+      }, 1500);
+    } else {
+      throw new Error(data.error||'Грешка');
+    }
+  } catch(e) {
+    btn.disabled=false; btn.textContent='Испрати пријава';
+    document.getElementById('rep-status').textContent = '❌ Грешка: ' + e.message;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  UI HELPERS
+// ═══════════════════════════════════════════════════
+function setMode(m) {
+  // Premium gate (currently no modes are locked, but kept for symmetry)
+  if (isModeLocked(m)) { openPaywall('mode', m); return; }
+  mode = m;
+  document.getElementById('btn-poll').classList.toggle('active', m==='pollution');
+  document.getElementById('btn-dis').classList.toggle('active', m==='disaster');
+  document.getElementById('btn-acc').classList.toggle('active', m==='access');
+  updateMarkers();
+  renderSidebar();
+  renderLegend();
+  applyReportFilter();
+  if (m === 'access') {
+    renderAccessSidebar();
+    showTab('access');
+  } else if (m === 'disaster') {
+    // Free users: weather tab is locked, so show reports tab (accident reports)
+    // instead of opening the paywall on every mode switch.
+    if (isTabLocked('weather')) {
+      showTab('reports');
+    } else {
+      showTab('weather');
+      if (!weatherData || Object.keys(weatherData).length === 0) loadWeatherData();
+    }
+  } else if (m === 'pollution') {
+    showTab('sensors');
+  }
+}
+
+function showTab(tab) {
+  // Premium gate — locked tabs open the paywall instead of switching
+  if (isTabLocked(tab)) { openPaywall('tab', tab); return; }
+
+  ['sensors','reports','factories','access','weather'].forEach(t => {
+    const el = document.getElementById(`tab-${t}`);
+    if (el) el.classList.toggle('active', t===tab);
+  });
+  // Map tab name → sb-tab button. 'access' has no sb-tab button (it's its own mode),
+  // so when access is shown, all sb-tab buttons get deactivated. This fixes the bug
+  // where selecting Пристапност visually highlighted the Поплави tab.
+  const tabButtons = {
+    sensors:   document.querySelector('.sb-tab[onclick*="\'sensors\'"]'),
+    reports:   document.querySelector('.sb-tab[onclick*="\'reports\'"]'),
+    factories: document.querySelector('.sb-tab[onclick*="\'factories\'"]'),
+    weather:   document.querySelector('.sb-tab[onclick*="\'weather\'"]'),
+  };
+  document.querySelectorAll('.sb-tab').forEach(b => b.classList.remove('active'));
+  if (tabButtons[tab]) tabButtons[tab].classList.add('active');
+}
+
+function refreshData() {
+  fetch(API.data)
+    .then(r=>r.json())
+    .then(d => handleSensorUpdate(d))
+    .catch(e => notify('Грешка','Не може да се дојде до серверот'));
+}
+
+function openLightbox(src) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+let notifTimer;
+function notify(title, msg) {
+  document.getElementById('notif-t').textContent = title;
+  document.getElementById('notif-m').textContent = msg;
+  document.getElementById('notif').classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => document.getElementById('notif').classList.remove('show'), 4000);
+}
+
+// ═══════════════════════════════════════════════════
+//  FACTORIES
+// ═══════════════════════════════════════════════════
+let factoryData = [];
+let factoryMarkers = [];
+let factoriesVisible = false;
+let factoryFilter = 'all';            // risk: all/high/medium/low
+let factoryCategoryFilter = 'all';    // type: all/factory/mine/landfill
+
+// Categorize a factory entry into one of: 'mine' | 'landfill' | 'factory'
+function factoryCategoryOf(f) {
+  if (f.type === 'mine') return 'mine';
+  if (f.type === 'landfill') return 'landfill';
+  return 'factory';
+}
+
+function matchesFilters(f) {
+  const riskOk = factoryFilter === 'all' || f.risk === factoryFilter;
+  const catOk  = factoryCategoryFilter === 'all' || factoryCategoryOf(f) === factoryCategoryFilter;
+  return riskOk && catOk;
+}
+
+const FAC_TYPE_ICONS = {
+  ferrochrome_smelting: '⚗️',
+  petroleum_storage: '🛢️',
+  wastewater_treatment: '🔵',
+  pharmaceutical: '💊',
+  cement: '🏗️',
+  lead_zinc_legacy: '☠️',
+  wood_processing: '🪵',
+  aquaculture: '🐟',
+  agriculture: '🌿',
+  mine: '⛏️',
+  landfill: '🗑️',
+  default: '🏭',
+};
+
+function facColor(risk) {
+  return risk === 'high' ? '#ff4d6a' : risk === 'medium' ? '#f0a500' : '#00d68f';
+}
+
+function facRiskLabel(risk) {
+  return risk === 'high' ? 'Висок' : risk === 'medium' ? 'Среден' : 'Низок';
+}
+
+function facRiskBadgeClass(risk) {
+  return risk === 'high' ? 'bb' : risk === 'medium' ? 'bm' : 'bg';
+}
+
+async function loadFactories() {
+  try {
+    const res = await fetch('/api/factories');
+    const json = await res.json();
+    factoryData = json.factories || [];
+  } catch(e) {
+    // Fallback: embed static factory data so it works even in demo mode
+    factoryData = FACTORY_FALLBACK;
+  }
+  renderFactorySidebar();
+  updateFactorySummary();
+}
+
+function updateFactorySummary() {
+  const high = factoryData.filter(f => f.risk === 'high').length;
+  const med  = factoryData.filter(f => f.risk === 'medium').length;
+  const low  = factoryData.filter(f => f.risk === 'low').length;
+  const fac  = factoryData.filter(f => factoryCategoryOf(f) === 'factory').length;
+  const mine = factoryData.filter(f => factoryCategoryOf(f) === 'mine').length;
+  const land = factoryData.filter(f => factoryCategoryOf(f) === 'landfill').length;
+  const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  setText('fac-count-high', high);
+  setText('fac-count-med',  med);
+  setText('fac-count-low',  low);
+  setText('fac-count-fac',  fac);
+  setText('fac-count-mine', mine);
+  setText('fac-count-landfill', land);
+}
+
+function filterFactories(filter, btn) {
+  factoryFilter = filter;
+  // Toggle active state only within the risk-filter row (the first .fac-filter-row)
+  const row = btn.parentElement;
+  row.querySelectorAll('.fac-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFactorySidebar();
+  applyFactoryMarkerFilter();
+}
+
+function filterFactoryCategory(cat, btn) {
+  factoryCategoryFilter = cat;
+  const row = btn.parentElement;
+  row.querySelectorAll('.fac-filter').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFactorySidebar();
+  applyFactoryMarkerFilter();
+}
+
+// Hide/show factory markers based on currently active filters
+function applyFactoryMarkerFilter() {
+  factoryMarkers.forEach(({factory, marker}) => {
+    const shouldShow = factoriesVisible && matchesFilters(factory);
+    if (shouldShow) {
+      if (!map.hasLayer(marker)) marker.addTo(map);
+    } else {
+      if (map.hasLayer(marker)) map.removeLayer(marker);
+    }
+  });
+}
+
+function renderFactorySidebar() {
+  const container = document.getElementById('factories-list');
+  const filtered = factoryData.filter(matchesFilters);
+
+  if (!filtered.length) {
+    container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Нема резултати</div>';
+    return;
+  }
+
+  container.innerHTML = '';
+  filtered.forEach((f, i) => {
+    const color = facColor(f.risk);
+    const icon = FAC_TYPE_ICONS[f.type] || FAC_TYPE_ICONS.default;
+    const impactPct = Math.min(Math.abs(f.wqi_impact) / 25 * 100, 100);
+    const pills = f.pollutants.slice(0,3).map(p =>
+      `<span class="fac-pill">${p}</span>`).join('');
+    const statusHtml = `<span class="fac-status ${f.operational?'active':'inactive'}">${f.operational?'Активна':'Неактивна'}</span>`;
+    const div = document.createElement('div');
+    div.className = 'fac-card fade-in';
+    div.style.cssText = `--fc:${color};animation-delay:${i*.04}s`;
+    div.innerHTML = `
+      <div class="fac-head">
+        <div>
+          <div class="fac-name">${icon} ${f.name}</div>
+          <div class="fac-type">${f.type_label} · ${f.river}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+          <span class="mbadge ${facRiskBadgeClass(f.risk)}">${facRiskLabel(f.risk)}</span>
+          ${statusHtml}
+        </div>
+      </div>
+      <div class="fac-impact">
+        <span class="fac-impact-label">WQI влијание</span>
+        <div class="fac-bar-wrap"><div class="fac-bar" style="width:${impactPct}%;background:${color}"></div></div>
+        <span class="fac-impact-val" style="color:${color}">${f.wqi_impact} pts</span>
+      </div>
+      <div class="fac-pills">${pills}${f.pollutants.length>3?`<span class="fac-pill">+${f.pollutants.length-3}</span>`:''}</div>`;
+    div.onclick = () => {
+      map.flyTo([f.lat, f.lng], 13, {duration:1.2});
+      if (!factoriesVisible) { toggleLayer('factories'); }
+      // Open popup for this factory
+      factoryMarkers.forEach(({factory, marker}) => {
+        if (factory.id === f.id) marker.openPopup();
+      });
+    };
+    container.appendChild(div);
+  });
+}
+
+function buildFactoryPopup(f) {
+  const color = facColor(f.risk);
+  const icon = FAC_TYPE_ICONS[f.type] || FAC_TYPE_ICONS.default;
+  const impactPct = Math.min(Math.abs(f.wqi_impact) / 25 * 100, 100);
+  const pollutantTags = f.pollutants.map(p =>
+    `<span class="pu-poll-tag">${p}</span>`).join('');
+  const permitTags = f.permits.length
+    ? f.permits.map(p => `<span class="pu-permit">${p}</span>`).join('')
+    : '<span style="font-size:9px;color:var(--dim);font-family:var(--mono)">Нема регистрирана дозвола</span>';
+  const discharge = f.discharge_m3_day > 0
+    ? `${f.discharge_m3_day.toLocaleString()} m³/ден`
+    : 'Дифузен / неактивен';
+  const statusColor = f.operational ? '#00d68f' : '#ff4d6a';
+  const statusTxt = f.operational ? '● Оперативна' : '○ Неактивна';
+
+  return `<div class="pu" style="min-width:240px;max-width:280px">
+    <div class="pu-title">${icon} ${f.name}</div>
+    <div class="pu-sub">${f.type_label}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <span class="mbadge ${facRiskBadgeClass(f.risk)}" style="font-size:9px">${facRiskLabel(f.risk)} ризик</span>
+      <span style="font-size:9px;font-family:var(--mono);color:${statusColor}">${statusTxt}</span>
+    </div>
+    <div style="font-size:9px;color:var(--muted);font-family:var(--mono);margin-bottom:2px">WQI ВЛИЈАНИЕ НА ВОДНОТО ТЕЛО</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <div class="pu-impact-bar" style="flex:1"><div class="pu-impact-fill" style="width:${impactPct}%;background:${color}"></div></div>
+      <span style="font-size:13px;font-weight:700;font-family:var(--mono);color:${color}">${f.wqi_impact} pts</span>
+    </div>
+    <div class="pu-grid">
+      <div class="pu-m"><span class="pv" style="color:${color};font-size:13px">${discharge}</span><span class="pl">Испуштање</span></div>
+      <div class="pu-m"><span class="pv" style="font-size:13px">${f.river}</span><span class="pl">Водно тело</span></div>
+    </div>
+    <div style="font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:8px;margin-bottom:4px">ЗАГАДУВАЧИ</div>
+    <div class="pu-pollutants">${pollutantTags}</div>
+    <div class="pu-notes">${f.notes}</div>
+    <div style="font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:8px;margin-bottom:4px">ДОЗВОЛИ / СЕРТИФИКАТИ</div>
+    <div class="pu-permits">${permitTags}</div>
+  </div>`;
+}
+
+function renderFactoryMarkers() {
+  // Remove old
+  factoryMarkers.forEach(({marker}) => map.removeLayer(marker));
+  factoryMarkers = [];
+
+  factoryData.forEach(f => {
+    const color = facColor(f.risk);
+    const r = 14;
+    const sz = r*2+10;
+    const op = f.operational ? '.85' : '.4';
+
+    // Distinct shape per category: factory→hexagon, mine→diamond, landfill→rounded square
+    let shape;
+    if (f.type === 'mine') {
+      shape = `<polygon points="${r+5},2 ${r*2+8},${r+5} ${r+5},${r*2+8} 2,${r+5}"
+                 fill="${color}" opacity="${op}" stroke="${color}" stroke-width="1"/>`;
+    } else if (f.type === 'landfill') {
+      shape = `<rect x="3" y="3" width="${r*2+4}" height="${r*2+4}" rx="4" ry="4"
+                 fill="${color}" opacity="${op}" stroke="${color}" stroke-width="1"/>`;
+    } else {
+      shape = `<polygon points="${r+5},3 ${r*2+8},${r*0.5+5} ${r*2+8},${r*1.5+5} ${r+5},${r*2+7} 2,${r*1.5+5} 2,${r*0.5+5}"
+                 fill="${color}" opacity="${op}" stroke="${color}" stroke-width="1"/>`;
+    }
+
+    const operationalDot = f.operational
+      ? `<circle cx="${r+5}" cy="${r+5}" r="3" fill="white" opacity=".9"/>`
+      : `<line x1="${r}" y1="${r}" x2="${r+10}" y2="${r+10}" stroke="white" stroke-width="2" opacity=".7"/>
+         <line x1="${r+10}" y1="${r}" x2="${r}" y2="${r+10}" stroke="white" stroke-width="2" opacity=".7"/>`;
+
+    const riskBadge = f.risk==='high'
+      ? `<circle cx="${r*2+5}" cy="5" r="4" fill="#ff4d6a" stroke="var(--bg)" stroke-width="1"/>`
+      : f.risk==='medium'
+      ? `<circle cx="${r*2+5}" cy="5" r="4" fill="#f0a500" stroke="var(--bg)" stroke-width="1"/>`
+      : '';
+
+    const leafIcon = L.divIcon({
+      className: '',
+      iconSize: [sz, sz],
+      iconAnchor: [r+5, r+5],
+      html: `<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}">
+        ${shape}
+        ${operationalDot}
+        ${riskBadge}
+      </svg>`,
+    });
+
+    const marker = L.marker([f.lat, f.lng], {icon: leafIcon})
+      .bindPopup(buildFactoryPopup(f), {maxWidth:290});
+
+    factoryMarkers.push({factory: f, marker});
+    if (factoriesVisible) marker.addTo(map);
+  });
+}
+
+// Fallback static data for demo mode (no backend)
+const FACTORY_FALLBACK = [
+  {id:'f_jugohrom',name:'Jugohrom / FENI Industries',type:'ferrochrome_smelting',type_label:'Топилница за феррохром',lat:41.7143,lng:21.7743,nearest_station:'vardar_veles',river:'Вардар (кај Велес)',pollutants:['Cr⁶⁺','Ni','Pb','COD','топлотно загадување'],risk:'high',discharge_m3_day:4200,wqi_impact:-18,notes:'Историски главен извор на хромни испуштања во Вардар. ИПКЗ-дозвола важи.',operational:true,permits:['IPPC-MK-004','B-EMAS-2021']},
+  {id:'f_makpetrol_refinery',name:'МАК-Петрол депо / Рафинерија',type:'petroleum_storage',type_label:'Нафтени деривати',lat:41.9600,lng:21.4600,nearest_station:'vardar_skopje',river:'Вардар (Скопје)',pollutants:['PAH','BTEX','TPH','нафтени деривати'],risk:'medium',discharge_m3_day:800,wqi_impact:-7,notes:'Потенцијален ризик при акцидент. Редовен мониторинг на подземни води.',operational:true,permits:['IPPC-MK-011']},
+  {id:'f_skopje_wwtp',name:'ПРЕЧИСТИТЕЛНА СТАНИЦА — Скопје',type:'wastewater_treatment',type_label:'Пречистување отпадни води',lat:41.9750,lng:21.3980,nearest_station:'vardar_skopje',river:'Вардар (Скопје)',pollutants:['NH₄⁺','P','BOD','колиформи'],risk:'medium',discharge_m3_day:120000,wqi_impact:-12,notes:'Главна ПССОВ за Скопје. Капацитет 250.000 ЕЕ. Делумно функционална.',operational:true,permits:['WD-MK-SKP-001']},
+  {id:'f_alkaloid',name:'Алкалоид АД — Фармацевтика',type:'pharmaceutical',type_label:'Фармацевтско производство',lat:41.9870,lng:21.4310,nearest_station:'vardar_skopje',river:'Вардар (Скопје)',pollutants:['API остатоци','растворувачи','COD'],risk:'low',discharge_m3_day:350,wqi_impact:-3,notes:'Интерна пречистителна станица. Задоволува стандарди на ЕУ.',operational:true,permits:['IPPC-MK-019','ISO-14001']},
+  {id:'f_usje_cement',name:'Цементарница УСЈЕ (Titan)',type:'cement',type_label:'Цементарница',lat:42.0050,lng:21.3720,nearest_station:'vardar_skopje',river:'Вардар (Скопје)',pollutants:['суспендирани честички','pH (алкалност)','тешки метали'],risk:'medium',discharge_m3_day:1100,wqi_impact:-8,notes:'Прашина и испирање — главни ризици. BAT мерки имплементирани 2022.',operational:true,permits:['IPPC-MK-007']},
+  {id:'f_veles_zn_pb',name:'Поранешна топилница Злетово (Велес)',type:'lead_zinc_legacy',type_label:'Легасија оловно-цинкова топилница',lat:41.7200,lng:21.7600,nearest_station:'vardar_veles',river:'Вардар (кај Велес)',pollutants:['Pb','Zn','As','Cd','контаминирани седименти'],risk:'high',discharge_m3_day:0,wqi_impact:-22,notes:'Неактивна — но контаминирани седименти продолжуваат да ослободуваат тешки метали. Ремедијација во тек.',operational:false,permits:[]},
+  {id:'f_drvo_veles',name:'Дрво-транс / Пелет погон — Велес',type:'wood_processing',type_label:'Обработка на дрво',lat:41.7080,lng:21.7810,nearest_station:'vardar_veles',river:'Вардар (кај Велес)',pollutants:['BOD','суспендирани честички','бои/лакови'],risk:'low',discharge_m3_day:180,wqi_impact:-2,notes:'Мало испуштање. Во процес на добивање Б-ИПКЗ дозвола.',operational:true,permits:[]},
+  {id:'f_ohrid_wwtp',name:'ПССОВ — Охрид / Струга',type:'wastewater_treatment',type_label:'Пречистување отпадни води',lat:41.1080,lng:20.8180,nearest_station:'ohrid',river:'Охридско Езеро',pollutants:['P (фосфор)','N (азот)','BOD','колиформи'],risk:'medium',discharge_m3_day:18000,wqi_impact:-6,notes:'Фосфорот е главна закана за еутрофикација на UNESCO-заштитеното езеро.',operational:true,permits:['WD-MK-OHR-001']},
+  {id:'f_ohrid_fish',name:'Рибарник „Охридска пастрмка"',type:'aquaculture',type_label:'Аквакултура / Рибник',lat:41.0720,lng:20.8250,nearest_station:'ohrid',river:'Охридско Езеро',pollutants:['NH₄⁺','P','антибиотски остатоци','BOD'],risk:'low',discharge_m3_day:5000,wqi_impact:-4,notes:'Регулирано. Специјален режим поради заштита на охридска пастрмка (Salmo letnica).',operational:true,permits:['AQ-MK-OHR-003']},
+  {id:'f_prespa_agri',name:'Земјоделска зона — Преспа (пестициди)',type:'agriculture',type_label:'Земјоделство / Агрохемикалии',lat:40.9100,lng:21.1300,nearest_station:'prespa',river:'Преспанско Езеро',pollutants:['нитрати','фосфати','пестициди','атразин'],risk:'medium',discharge_m3_day:0,wqi_impact:-9,notes:'Дифузно загадување — главно од наводнување и оттек. Нема точечен извор.',operational:true,permits:[]},
+  {id:'f_resen_wwtp',name:'ПССОВ — Ресен',type:'wastewater_treatment',type_label:'Пречистување отпадни води',lat:40.9750,lng:21.0320,nearest_station:'prespa',river:'Преспанско Езеро',pollutants:['BOD','колиформи','NH₄⁺'],risk:'low',discharge_m3_day:2200,wqi_impact:-3,notes:'Мал капацитет. Во тек надградба на биолошко третирање.',operational:true,permits:['WD-MK-RSN-001']},
+  // ── РУДНИЦИ ─────────────────────────────────────────────────────────────
+  {id:'m_sasa',name:'Рудник САСА — Македонска Каменица',type:'mine',type_label:'Олово-цинков рудник',lat:41.9556,lng:22.5200,nearest_station:'vardar_skopje',river:'Каменичка Река → Брегалница',pollutants:['Pb','Zn','Cd','As','киселински дренаж (AMD)','тешки метали'],risk:'high',discharge_m3_day:2800,wqi_impact:-16,notes:'Активен Pb-Zn рудник. Историски акциденти со јаловиште (2003). Континуиран мониторинг.',operational:true,permits:['IPPC-MK-MIN-001']},
+  {id:'m_bucim',name:'Рудник БУЧИМ — Радовиш',type:'mine',type_label:'Бакарен рудник (отворен коп)',lat:41.6730,lng:22.4520,nearest_station:'vardar_gevgeli',river:'Тополница → Брегалница',pollutants:['Cu','Mo','сулфати','AMD','pH (киселост)'],risk:'high',discharge_m3_day:5500,wqi_impact:-14,notes:'Најголем бакарен рудник во МК. Голема површина јаловиште. Хидроциклон за третман.',operational:true,permits:['IPPC-MK-MIN-002']},
+  {id:'m_zletovo',name:'Рудник ЗЛЕТОВО — Пробиштип',type:'mine',type_label:'Олово-цинков рудник',lat:41.9890,lng:22.1750,nearest_station:'vardar_veles',river:'Злетовска Река → Брегалница',pollutants:['Pb','Zn','Cd','AMD','седименти'],risk:'medium',discharge_m3_day:1900,wqi_impact:-11,notes:'Подземен рудник. Историски придонел за контаминација во Велес (преку Брегалница).',operational:true,permits:['IPPC-MK-MIN-003']},
+  {id:'m_toranica',name:'Рудник ТОРАНИЦА — Крива Паланка',type:'mine',type_label:'Олово-цинков рудник',lat:42.1980,lng:22.3450,nearest_station:'vardar_skopje',river:'Крива Река → Пчиња → Вардар',pollutants:['Pb','Zn','Ag','AMD'],risk:'medium',discharge_m3_day:1200,wqi_impact:-8,notes:'Активен од 1980. Близина на гранична зона — прекугранични води.',operational:true,permits:['IPPC-MK-MIN-004']},
+  {id:'m_lojane_legacy',name:'Поранешен рудник ЛОЈАНЕ',type:'mine',type_label:'Напуштен Sb-As рудник',lat:42.2350,lng:21.7080,nearest_station:'vardar_skopje',river:'Лојанска Река → Пчиња → Вардар',pollutants:['As (арсен)','Sb (антимон)','AMD','тешки метали'],risk:'high',discharge_m3_day:0,wqi_impact:-19,notes:'Напуштен — но јаловиште од 1.2 млн тони продолжува да загадува. Hot-spot за арсен во Балканот.',operational:false,permits:[]},
+  // ── ДЕПОНИИ ─────────────────────────────────────────────────────────────
+  {id:'l_drisla',name:'Депонија ДРИСЛА — Скопје',type:'landfill',type_label:'Регионална депонија (комунален отпад)',lat:41.9270,lng:21.5560,nearest_station:'vardar_skopje',river:'Маркова Река → Вардар',pollutants:['исцедок (леачат)','NH₄⁺','COD','тешки метали','микропластика'],risk:'high',discharge_m3_day:280,wqi_impact:-13,notes:'Главна депонија за Скопје — над 250.000 т/год. Систем за третман на исцедок инсталиран 2019.',operational:true,permits:['WD-MK-LAN-001']},
+  {id:'l_meglenci',name:'Депонија МЕГЛЕНЦИ — Битола',type:'landfill',type_label:'Општинска депонија',lat:41.0420,lng:21.3580,nearest_station:'prespa',river:'Драгор → Црна Река',pollutants:['исцедок','BOD','NH₄⁺','микробиолошки контаминанти'],risk:'medium',discharge_m3_day:95,wqi_impact:-7,notes:'Без целосна геомембрана. Планиран регионален центар за југозапад.',operational:true,permits:[]},
+  {id:'l_suvi_dol',name:'Депонија СУВ ДОЛ — Велес',type:'landfill',type_label:'Општинска депонија',lat:41.7320,lng:21.7950,nearest_station:'vardar_veles',river:'Вардар (преку оттек)',pollutants:['исцедок','тешки метали','COD','фенол'],risk:'high',discharge_m3_day:60,wqi_impact:-9,notes:'Близу контаминирана зона од Злетовската топилница. Високи концентрации на Pb во исцедокот.',operational:true,permits:[]},
+  {id:'l_ohrid',name:'Депонија БУЧИНО — Охрид',type:'landfill',type_label:'Општинска депонија',lat:41.1380,lng:20.8920,nearest_station:'ohrid',river:'Охридско Езеро (слив)',pollutants:['исцедок','NH₄⁺','P','микропластика'],risk:'medium',discharge_m3_day:45,wqi_impact:-5,notes:'Чувствителна локација — во UNESCO заштитен слив. Планирано затворање и санација.',operational:true,permits:['WD-MK-LAN-OHR-001']},
+  {id:'l_rusino_legacy',name:'Поранешна депонија РУСИНО — Гостивар',type:'landfill',type_label:'Историска депонија',lat:41.7950,lng:20.9080,nearest_station:'vardar_skopje',river:'Вардар (горен тек)',pollutants:['легасен исцедок','тешки метали','органски загадувачи'],risk:'medium',discharge_m3_day:0,wqi_impact:-6,notes:'Затворена 2015. Без модерна изолација — продолжува да испушта исцедок во подземни води.',operational:false,permits:[]},
+];
+
+// ═══════════════════════════════════════════════════
+//  ACCESSIBILITY DATA — WAI (Water Accessibility Index)
+//  Sources: МЖСПП, ЈКП водоводи, UNDP 2023, World Bank MK Water
+// ═══════════════════════════════════════════════════
+const ACCESS_ZONES = [
+  {
+    id:'skopje', name:'Скопски Регион', region:'Централна МК',
+    lat:41.996, lng:21.431, wai:72,
+    coverage_pct:94, pipe_age_yr:38, loss_pct:32,
+    pop_served:560000, daily_m3:82000, source:'ЈКП Водовод Скопје',
+    issues:['Стари азбестно-цементни цевки (40+ год)','Зголемен притисок и загуби','Нерамноправна покриеност во периферни општини'],
+    note:'Добра урбана покриеност, но инфраструктурата е застарена — 38% загуби во мрежата.'
+  },
+  {
+    id:'tetovo', name:'Тетовски Регион', region:'Полог — СЗ МК',
+    lat:42.008, lng:20.971, wai:55,
+    coverage_pct:78, pipe_age_yr:45, loss_pct:44,
+    pop_served:128000, daily_m3:18000, source:'ЈКП Тетово',
+    issues:['Најстари цевки во државата (45 год)','Нелегални приклучоци го оптоваруваат системот','Сезонски дефицит лето/есен'],
+    note:'Критична инфраструктура во рурални зони. Над 44% загуби. Дел од населеното место е без водовод.'
+  },
+  {
+    id:'veles', name:'Велешки Регион', region:'Централна МК',
+    lat:41.714, lng:21.774, wai:48,
+    coverage_pct:82, pipe_age_yr:42, loss_pct:39,
+    pop_served:48000, daily_m3:9200, source:'ЈКП Дервен Велес',
+    issues:['Загаден водозафат поради индустриски испуштања','Зголемен нитрат над ЕУ стандарди','Неадекватна третманска станица'],
+    note:'Историската контаминација на Вардар влијае на квалитетот на водозафатот. Потребна е рехабилитација.'
+  },
+  {
+    id:'ohrid_access', name:'Охрид — Вода', region:'Охрид · ЈЗ МК',
+    lat:41.118, lng:20.802, wai:81,
+    coverage_pct:97, pipe_age_yr:22, loss_pct:18,
+    pop_served:55000, daily_m3:11500, source:'ЈКП Проаква Охрид',
+    issues:['Зголемена потрошувачка во туристичка сезона (3x)','Притисок на UNESCO заштитен водозафат','Дел на рурални зони без покриеност'],
+    note:'Добра состојба заради UNDP/ЕУ инвестиции. Сезонски врвни оптоварувања се главниот предизвик.'
+  },
+  {
+    id:'prespa_access', name:'Преспански Регион', region:'Преспа · ЈЗ МК',
+    lat:40.940, lng:21.072, wai:38,
+    coverage_pct:61, loss_pct:52, pipe_age_yr:48,
+    pop_served:12800, daily_m3:2100, source:'ЈКП Ресен',
+    issues:['39% од домаќинства без водоводна мрежа','Зависност од врнежи и бунари','Дотраена мрежа — над 52% загуби','Пад на нивото на езерото ја загрозува резервата'],
+    note:'Најкритичен регион. Речиси половина домаќинства немаат пристап до безбедна вода во суша.'
+  },
+  {
+    id:'gevgeli', name:'Гевгелиски Регион', region:'Вардарска долина · ЈУ',
+    lat:41.145, lng:22.498, wai:61,
+    coverage_pct:88, pipe_age_yr:30, loss_pct:28,
+    pop_served:22000, daily_m3:5400, source:'ЈКП Гевгелија',
+    issues:['Прекугранична загаденост по Вардар','Зголемен хлорид и нитрат','Планирана рехабилитација во тек'],
+    note:'Умерена состојба. Квалитетот е засегнат од прекугранични загадувачи по реката Вардар.'
+  },
+  {
+    id:'gostivar', name:'Гостиварски Регион', region:'Полог · ЈЗ МК',
+    lat:41.795, lng:20.908, wai:43,
+    coverage_pct:71, pipe_age_yr:40, loss_pct:47,
+    pop_served:82000, daily_m3:12800, source:'ЈКП Гостивар',
+    issues:['Висок процент на нелегални приклучоци','Нерамноправна покриеност рурално/урбано','Непречистена отпадна вода во горен Вардар'],
+    note:'Лоша инфраструктура во руралните делови. Горниот тек на Вардар е под притисок.'
+  },
+  {
+    id:'bitola', name:'Битолски Регион', region:'Пелагонија · ЈЗ МК',
+    lat:41.031, lng:21.332, wai:64,
+    coverage_pct:91, pipe_age_yr:33, loss_pct:30,
+    pop_served:95000, daily_m3:19200, source:'ЈКП Нискоградба Битола',
+    issues:['Термоцентрала влијае на подземни води','Дел без водовод во руралните зони','Потреба за надградба на третман'],
+    note:'Задоволителна состојба со простор за подобрување. Термоцентралата Битола е главна закана.'
+  },
+];
+
+// ─── ACCESS SIDEBAR RENDER ─────────────────────────────────────────────────
+function renderAccessSidebar() {
+  const container = document.getElementById('access-list');
+  container.innerHTML = '';
+  const avg = Math.round(ACCESS_ZONES.reduce((s,z)=>s+z.wai,0)/ACCESS_ZONES.length);
+
+  // Summary row
+  const sumDiv = document.createElement('div');
+  sumDiv.style.cssText = 'background:rgba(0,229,195,.07);border:1px solid rgba(0,229,195,.2);border-radius:var(--r);padding:10px 14px;margin-bottom:10px';
+  const good = ACCESS_ZONES.filter(z=>z.wai>=70).length;
+  const bad  = ACCESS_ZONES.filter(z=>z.wai<40).length;
+  sumDiv.innerHTML = `
+    <div style="font-size:10px;font-weight:600;color:var(--teal);text-transform:uppercase;letter-spacing:.8px;font-family:var(--mono);margin-bottom:8px">WAI · Национален преглед</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+      <div style="text-align:center"><div style="font-size:22px;font-weight:700;font-family:var(--mono);color:var(--teal)">${avg}</div><div style="font-size:9px;color:var(--muted)">Просек WAI</div></div>
+      <div style="text-align:center"><div style="font-size:22px;font-weight:700;font-family:var(--mono);color:var(--green)">${good}</div><div style="font-size:9px;color:var(--muted)">Добри региони</div></div>
+      <div style="text-align:center"><div style="font-size:22px;font-weight:700;font-family:var(--mono);color:var(--red)">${bad}</div><div style="font-size:9px;color:var(--muted)">Критични</div></div>
+    </div>`;
+  container.appendChild(sumDiv);
+
+  ACCESS_ZONES.forEach((z, i) => {
+    const color = z.wai>=70?'#00d68f':z.wai>=40?'#f0a500':'#ff4d6a';
+    const [bc,bl] = z.wai>=70?['bg','Добра']:z.wai>=40?['bm','Умерена']:['bb','Критична'];
+    const div = document.createElement('div');
+    div.className = 'access-card fade-in';
+    div.style.cssText = `--acc-color:${color};animation-delay:${i*.04}s`;
+    div.innerHTML = `
+      <div class="acc-head">
+        <div><div class="acc-name">${z.name}</div><div class="acc-region">${z.region}</div></div>
+        <span class="mbadge ${bc}">${bl}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+        <div style="font-size:24px;font-weight:700;font-family:var(--mono);color:${color}">${z.wai}</div>
+        <div style="flex:1"><div class="acc-score-bar"><div class="acc-score-fill" style="width:${z.wai}%"></div></div>
+        <div style="font-size:8px;color:var(--dim);font-family:var(--mono);margin-top:2px">${z.pop_served.toLocaleString()} жители · ${z.source}</div></div>
+      </div>
+      <div class="acc-metrics">
+        <div class="acc-m"><span class="v">${z.coverage_pct}%</span><span class="u">Покриеност</span></div>
+        <div class="acc-m"><span class="v" style="color:${z.pipe_age_yr>35?'#ff4d6a':z.pipe_age_yr>20?'#f0a500':'#00d68f'}">${z.pipe_age_yr}г</span><span class="u">Возраст цевки</span></div>
+        <div class="acc-m"><span class="v" style="color:${z.loss_pct>40?'#ff4d6a':z.loss_pct>25?'#f0a500':'#00d68f'}">${z.loss_pct}%</span><span class="u">Загуби</span></div>
+      </div>
+      <div style="margin-top:7px;font-size:10px;color:var(--muted);line-height:1.4">${z.issues[0]}</div>`;
+    div.onclick = () => {
+      map.flyTo([z.lat, z.lng], 10, {duration:1.2});
+      openSolutions(z.id);
+    };
+    container.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+//  SOLUTIONS DATA — per problem type + per location
+// ═══════════════════════════════════════════════════
+const SOLUTIONS = {
+  tech: [
+    {
+      name:'Реновирање на водоводна мрежа (NRW Reduction)',
+      badge:'tech', desc:'Замена на азбестно-цементни и ПВЦ цевки со HDPE и DI цевки. GIS мапирање на мрежата со Galileo RTK (±2cm). Таргет: загуби под 20%. EU IPA фонди.',
+      kpis:['Загуба: -15–25%','Рок: 3–7 год','Cost-benefit: 1:4.2'],
+    },
+    {
+      name:'Дигитален twin на водоводна мрежа (SCADA)',
+      badge:'tech', desc:'SCADA систем за мониторинг во реално време + IoT сензори на јазолни точки. Интеграција со EGNUS и Copernicus климатски проекции за прогноза на побарувачката.',
+      kpis:['WQI подобрување: +18%','Реакција на дефект: <2ч','Енергија: -12%'],
+    },
+    {
+      name:'Пречистителни станици — надградба на биолошки третман',
+      badge:'tech', desc:'Воведување нитрификација/денитрификација и фосфорно отстранување за ПССОВ. Клучно за Охридско Езеро (UNESCO) и Преспа. EU Urban Wastewater Treatment Directive.',
+      kpis:['P-отстранување: >90%','N-намалување: >80%','Chl-a: -40%'],
+    },
+    {
+      name:'Sentinel-3 OLCI мониторинг за Chl-a (Copernicus)',
+      badge:'tech', desc:'Автоматска детекција на алги и Chl-a во езерата преку Sentinel-3 OLCI — секои 2 дена. Ранo предупредување при цветање на алги. Интеграција со AquaMK SSE.',
+      kpis:['Детекција: 2 дена','Точност: ±0.3 μg/L','Покриеност: 100%'],
+    },
+    {
+      name:'Galileo GNSS-R за ниво на вода',
+      badge:'tech', desc:'GNSS рефлектометрија користи Galileo E5 сигнали за мерење на нивото на езерото со точност ±1cm без физички сензор. Критично за Преспа и тренд на пад.',
+      kpis:['Точност: ±1cm','Трошок: -70% vs традиц.','Реално-временски'],
+    },
+  ],
+  policy: [
+    {
+      name:'Национална стратегија за вода 2025–2035',
+      badge:'policy', desc:'Имплементација на EU Water Framework Directive во македонско законодавство. Задолжителни WAI и WQI цели по регион. Надзор преку МЖСПП и регионални инспекции.',
+      kpis:['Цел WQI: <30 до 2030','Покриеност: >95%','EU alignment: 2027'],
+    },
+    {
+      name:'Тарифна реформа — плаќај по потрошувачка',
+      badge:'policy', desc:'Воведување прогресивни тарифи за вода со субвенции за социјално загрозени. Стимул за намалување на потрошувачка. Искуство: Словенија -18% потрошувачка.',
+      kpis:['Потрошувачка: -15–20%','Приходи за ЈКП: +25%','Социјален еквитет'],
+    },
+    {
+      name:'ИПКЗ дозволи — построги лимити за испуштање',
+      badge:'policy', desc:'Ревизија на IPPC дозволи за Feni, USJE, SASA рудник. Задолжителен реалнo-временски мониторинг поврзан директно со AquaMK. Прекин при прекршување.',
+      kpis:['Cr⁶⁺: 0 μg/L (Veles)','Pb: <10 μg/L','Мониторинг: 24/7'],
+    },
+    {
+      name:'Регионална соработка — Вардар / Преспа',
+      badge:'policy', desc:'Меѓудржавна комисија MK-GR-BG за Вардар. Заедничка база на EGNUS сензори. Договор за минимален еколошки проток на Вардар. Преспа — trilateral MK-GR-AL.',
+      kpis:['Min. еко-проток: 3 m³/s','3-странски договор','EU med. funding'],
+    },
+  ],
+  nature: [
+    {
+      name:'Зелена инфраструктура — ревитализација на брегови',
+      badge:'nature', desc:'Засадување автохтона вегетација покрај Вардар: врба (Salix), елша (Alnus), трска. Намалување на ерозија и испирање на нитрати и пестициди. Финансирање: UNDP Green Climate Fund.',
+      kpis:['Ерозија: -60%','NO₃: -35% (оттек)','Biodiversity: +40%'],
+    },
+    {
+      name:'Влажни зони за природно пречистување (Constructed Wetlands)',
+      badge:'nature', desc:'Вештачки влажни зони за третман на агрохемикалии од Преспа и нитрати од руралните зони. Ниски трошоци, висока ефикасност за P и N. Iskуство: Германија, Холандија.',
+      kpis:['P-намалување: 70–85%','N-намалување: 60–75%','CAPEX: €200/ЕЕ'],
+    },
+    {
+      name:'Шумски појаси — заштита на сливови',
+      badge:'nature', desc:'Пошумување на критични слив-зони за Охридско и Преспанско Езеро (>50.000 хектари). Намалување на суспендирани честички и сезонски варијации на проток.',
+      kpis:['Turb.: -45%','Проток: +стабилен','Карбон кредити'],
+    },
+    {
+      name:'Природни решенија за задржување на врнежи (NbS)',
+      badge:'nature', desc:'Поплавни рамнини и природни езерца за задржување на врнежи — намалување на ризик од поплави и полнење на подземни води. По модел на IUCN NbS стандарди.',
+      kpis:['Поплавен ризик: -30%','Подземни води: +15%','EU NbS funding'],
+    },
+  ],
+  community: [
+    {
+      name:'AquaMK — граѓански мониторинг (Citizen Science)',
+      badge:'community', desc:'Оваа апликација! Пријавување загадување преку "⚠ Пријави" функцијата — со слика, локација и опис. Податоците се испраќаат до МЖСПП и ЈКП инспектори во реално-временски.',
+      kpis:['Реакциja: <4ч','Покриеност: 100%','0 трошоци'],
+    },
+    {
+      name:'Образовни кампањи — пристапност до вода',
+      badge:'community', desc:'Локални работилници за ефикасно користење на вода во земјоделството (капково наводнување). Партнерство со општини и основни училишта. UNDP поддршка.',
+      kpis:['Потрошувачка: -20%','Земјоделски загуби: -30%','100 општини'],
+    },
+    {
+      name:'Алтернативни извори за рурални зони',
+      badge:'community', desc:'Собирање дождовница (кишни резервоари) и локални бунари со UV третман за рурални зони во Преспа и Полог без водовод. Технологија: WADI UV-LED системи.',
+      kpis:['Покриеност: +15%','Cost: €800/домаќ.','WHO стандарди'],
+    },
+    {
+      name:'Транспарентност — отворени податоци',
+      badge:'community', desc:'Задолжително јавно публикување на WQI, WAI и дозволи за испуштање. API за граѓански апликации. Модел: UK EA Data Services. AquaMK API: отворен за EU форматот.',
+      kpis:['Open data: 100%','API: REST/GeoJSON','Verifiability: ✓'],
+    },
+  ],
+};
+
+let currentSolTab = 'tech';
+
+function openSolutions(zoneId) {
+  const zone = zoneId ? ACCESS_ZONES.find(z=>z.id===zoneId) : null;
+  const title = zone ? `💡 Решенија — ${zone.name}` : '💡 Можни решенија';
+  const sub = zone
+    ? `WAI: ${zone.wai}/100 · ${zone.region} · ${zone.issues.length} проблеми идентификувани`
+    : 'Препораки за подобрување на состојбата со водите во Македонија';
+  document.getElementById('sol-title').textContent = title;
+  document.getElementById('sol-sub').textContent = sub;
+  renderSolBody(currentSolTab, zone);
+  document.getElementById('solutions-overlay').classList.add('open');
+}
+function closeSolutions() {
+  document.getElementById('solutions-overlay').classList.remove('open');
+}
+function handleSolOverlayClick(e) {
+  if (e.target === document.getElementById('solutions-overlay')) closeSolutions();
+}
+function showSolTab(tab) {
+  currentSolTab = tab;
+  document.querySelectorAll('.sol-tab').forEach((b,i) => {
+    b.classList.toggle('active', ['tech','policy','nature','community'][i]===tab);
+  });
+  const zone = null; // keep current zone context if needed
+  renderSolBody(tab, null);
+}
+function renderSolBody(tab, zone) {
+  const sols = SOLUTIONS[tab] || [];
+  const body = document.getElementById('sol-body');
+
+  let html = '';
+
+  // If zone has specific issues — show them first
+  if (zone && zone.issues) {
+    html += `<div class="sol-section">
+      <div class="sol-section-title">⚠ Идентификувани проблеми — ${zone.name}</div>
+      ${zone.issues.map(iss=>`<div class="sol-card"><div style="font-size:12px;color:var(--muted);line-height:1.5">• ${iss}</div></div>`).join('')}
+    </div>`;
+  }
+
+  html += `<div class="sol-section"><div class="sol-section-title">Препорачани мерки</div>`;
+  sols.forEach(s => {
+    const badgeCls = {tech:'tech',policy:'policy',nature:'nature',infra:'infra',community:'community'}[s.badge]||'tech';
+    html += `<div class="sol-card">
+      <div class="sol-card-head">
+        <div class="sol-card-name">${s.name}</div>
+        <span class="sol-badge ${badgeCls}">${s.badge.toUpperCase()}</span>
+      </div>
+      <div class="sol-desc">${s.desc}</div>
+      <div class="sol-kpis">${s.kpis.map(k=>`<span class="sol-kpi">${k}</span>`).join('')}</div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  body.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════
+//  WEATHER & FLOOD RISK
+// ═══════════════════════════════════════════════════
+let weatherData = null;
+
+const WMO_ICONS = {
+  0:'☀️', 1:'🌤️', 2:'⛅', 3:'☁️',
+  45:'🌫️', 48:'🌫️',
+  51:'🌦️', 53:'🌦️', 55:'🌧️',
+  61:'🌧️', 63:'🌧️', 65:'🌧️',
+  71:'❄️', 73:'❄️', 75:'❄️',
+  80:'🌦️', 81:'🌦️', 82:'⛈️',
+  85:'🌨️', 86:'🌨️',
+  95:'⛈️', 96:'⛈️', 99:'⛈️',
+};
+
+const FLOOD_LABELS_MK = {
+  minimal:  'Минимален',
+  low:      'Низок',
+  medium:   'Умерен',
+  high:     'ВИСОК',
+  critical: '⚠ КРИТИЧЕН',
+  unknown:  '?',
+};
+const FLOOD_COLORS = {
+  minimal:'var(--green)', low:'var(--blue)', medium:'var(--amber)',
+  high:'var(--red)', critical:'#ff1a40', unknown:'var(--dim)'
+};
+
+function loadWeatherData() {
+  fetch('/api/weather')
+    .then(r => r.json())
+    .then(d => {
+      weatherData = d.weather || {};
+      renderWeatherCards(d);
+    })
+    .catch(e => {
+      document.getElementById('wx-cards-list').innerHTML =
+        `<div style="padding:20px;text-align:center;color:var(--red);font-size:11px">
+          Грешка при вчитување: ${e.message}</div>`;
+    });
+}
+
+function renderWeatherCards(apiResp) {
+  const cards   = document.getElementById('wx-cards-list');
+  const alertEl = document.getElementById('wx-national-alert');
+  const srcEl   = document.getElementById('wx-source-label');
+
+  const lvl = apiResp.national_alert || 'minimal';
+  alertEl.className = `wx-alert ${lvl}`;
+  alertEl.textContent = `Национален: ${FLOOD_LABELS_MK[lvl] || lvl}`;
+
+  // Show source of the first station
+  const first = Object.values(apiResp.weather || {})[0];
+  if (first) srcEl.textContent = first.source || 'Open-Meteo / Copernicus ERA5';
+
+  if (!apiResp.weather || !Object.keys(apiResp.weather).length) {
+    cards.innerHTML = '<div style="padding:20px;text-align:center;color:var(--dim);font-size:12px">Нема временски податоци</div>';
+    return;
+  }
+
+  const order = ['skopje','veles','gevgelija','ohrid','prespa'];
+  const sorted = order.map(k => [k, apiResp.weather[k]]).filter(([,v]) => v);
+
+  cards.innerHTML = sorted.map(([sid, wx]) => {
+    const fl    = wx.flood_risk || {};
+    const level = fl.level || 'unknown';
+    const score = fl.score  || 0;
+    const cw    = wx.current_weather || {};
+    const daily = wx.daily  || {};
+    const times = daily.time || [];
+    const precs = daily.precipitation_sum || [];
+    const probs = daily.precipitation_probability_max || [];
+    const codes = daily.weathercode || [];
+
+    const fillColor = FLOOD_COLORS[level] || 'var(--dim)';
+
+    const dayItems = times.slice(0, 7).map((t, i) => {
+      const dt  = new Date(t);
+      const day = dt.toLocaleDateString('mk-MK', {weekday:'short'}).slice(0,3);
+      const mm  = precs[i] != null ? precs[i].toFixed(0) : '—';
+      const pr  = probs[i] != null ? probs[i] : '—';
+      const ic  = WMO_ICONS[codes[i]] || '🌡️';
+      return `<div class="wx-day">
+        <span class="wx-day-date">${day}</span>
+        <span class="wx-day-icon">${ic}</span>
+        <span class="wx-day-mm">${mm}mm</span>
+        <span class="wx-day-prob">${pr}%</span>
+      </div>`;
+    }).join('');
+
+    const temp = cw.temperature != null ? `${cw.temperature.toFixed(1)}°C` : '—';
+    const wind = cw.windspeed   != null ? `${cw.windspeed.toFixed(0)} km/h` : '—';
+    const p3   = fl.precip_3d_mm != null ? `${fl.precip_3d_mm}mm` : '—';
+
+    return `<div class="wx-card ${level}">
+      <div class="wx-head">
+        <div>
+          <div class="wx-name">${wx.name}</div>
+          <div style="font-size:9px;color:var(--dim);font-family:var(--mono);margin-top:2px">
+            ${fl.max_daily_mm != null ? 'Макс.ден: '+fl.max_daily_mm+'mm' : ''}
+          </div>
+        </div>
+        <span class="wx-flood-badge ${level}">${FLOOD_LABELS_MK[level] || level}</span>
+      </div>
+      <div class="wx-metrics">
+        <div class="wx-m"><span class="v">${temp}</span><span class="u">Температ.</span></div>
+        <div class="wx-m"><span class="v">${p3}</span><span class="u">Врнежи 3д</span></div>
+        <div class="wx-m"><span class="v">${wind}</span><span class="u">Ветар</span></div>
+      </div>
+      <div class="wx-risk-bar">
+        <div class="wx-risk-fill" style="width:${score}%;background:${fillColor}"></div>
+      </div>
+      <div class="wx-reason">${fl.reason || ''}</div>
+      <div class="wx-forecast-row">${dayItems}</div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  initMap();
+  renderLegend();
+
+  // Apply premium state BEFORE data loads so locked markers/cards render correctly
+  // on first paint (avoids a brief flash of unlocked content)
+  applyPremiumState();
+
+  // Load initial data + reports
+  fetch(API.data)
+    .then(r=>r.json())
+    .then(d => { handleSensorUpdate(d); renderDetailPanel(selLoc); })
+    .catch(() => notify('Demo режим','Серверот не е активен — прикажани се тест-вредности'));
+
+  fetch(API.reports)
+    .then(r=>r.json())
+    .then(d => {
+      allReports = d.reports || [];
+      allReports.forEach(r => addReportMarker(r));
+      renderReportsFeed();
+      updateRepCount();
+    })
+    .catch(()=>{});
+
+  // Load factory / industrial source data
+  loadFactories().then(() => renderFactoryMarkers());
+
+  // Load weather / flood risk data
+  loadWeatherData();
+
+  // Connect SSE for real-time
+  connectSSE();
+
+  // Card input formatters
+  const cn = document.getElementById('pw-cardnum');
+  if (cn) cn.addEventListener('input', e => { e.target.value = formatCardNumber(e.target.value); });
+  const ce = document.getElementById('pw-cardexp');
+  if (ce) ce.addEventListener('input', e => { e.target.value = formatExpiry(e.target.value); });
+  const cv = document.getElementById('pw-cardcvc');
+  if (cv) cv.addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); });
+
+  // Esc closes paywall
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const pw = document.getElementById('paywall-overlay');
+      if (pw && pw.classList.contains('open')) closePaywall();
+    }
+  });
+});
+</script>
+</body>
+</html>
